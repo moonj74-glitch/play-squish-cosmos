@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Squish World">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#140e38">
+<title>Squish Cosmos World Prototype</title>
+<link rel="stylesheet" href="world.css">
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Squish Cosmos 3D world"></canvas>
+<div class="hud" id="hudL">
+ <span class="chip" title="Stardust collected in this prototype"><span class="ic">✦</span><span id="dust">0</span></span>
+ <span class="chip" title="Star types made in the Star Forge"><span class="ic">★</span><span id="stars">0/5</span></span>
+ <span class="proto">World prototype</span>
+</div>
+<div class="hud" id="hudLoc"><span class="chip" id="loc" aria-live="polite">Neighbourhood</span><button class="chip btn" id="needChip" style="display:none" aria-label="Your pet needs something">🐾</button><button class="chip btn" id="gwPtr" style="display:none"><span id="gwArrow" aria-hidden="true">⬆</span><span id="gwTarget">Next step</span><span id="gwDist"></span></button></div>
+<div class="hud" id="hudR">
+ <button class="chip btn" id="bPets" title="Pet Book (B)" aria-label="Pet Book">🐾</button>
+ <button class="chip btn" id="bAtlas" title="Learning Atlas: all 55 lessons (L)" aria-label="Learning Atlas">📘</button>
+ <button class="chip btn" id="bMenu" aria-expanded="false" aria-controls="hudMore" aria-label="More: camera, sound, settings, help">☰</button>
+ <div id="hudMore">
+ <button class="chip btn" id="bCam" aria-pressed="false" title="Camera view: Follow, Close or High (C)"><span class="ic">🎥</span><span id="camLbl">Follow</span></button>
+ <button class="chip btn" id="bSnd" aria-pressed="true" title="Sound" data-n="Sound">🔊</button>
+ <button class="chip btn" id="bMus" aria-pressed="false" title="Music on or off" data-n="Music">🎵</button>
+ <button class="chip btn" id="bSet" title="Settings: music, Save Code, device report" aria-label="Settings" data-n="Settings">⚙</button>
+ <button class="chip btn" id="bHelp" title="Controls (H)" data-n="Help">?</button>
+ </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="prompt" aria-live="polite"></div>
+<div id="benchCard" role="status" aria-live="polite"></div>
+<div id="chat" aria-live="polite"></div>
+<div id="flash" aria-hidden="true"></div>
+<div id="ctxlost" role="alertdialog" aria-label="Graphics paused"><div><b>The graphics paused.</b><br>Your progress is saved.<br><button id="ctxReload">Tap to reload</button></div></div>
+<div id="card" role="dialog" aria-live="polite"></div>
+<button class="chip btn" id="bRide" aria-pressed="false" title="Ride your pet (R)">🐾 <span id="rideLbl">Ride</span></button>
+<div id="tc">
+ <div id="joyHint">drag here<br>to move</div>
+ <div id="joyBase"><div id="joyKnob"></div></div>
+ <button class="tbtn" id="bUse" aria-label="Use">USE</button>
+ <button class="tbtn" id="bJump" aria-label="Jump">JUMP</button>
+</div>
+<div id="lx" role="dialog" aria-modal="true" aria-labelledby="lxT"><div class="box" id="lxBox"></div></div>
+<div id="help" role="dialog" aria-label="Controls"><div class="box">
+ <h2>How to play</h2>
+ <p><b>Explore:</b> follow the ring path around the main map. Each of the eight orbits has its own numbered entrance. The Star Nursery and Moon rocket are nearby too.</p>
+ <b>iPhone / iPad</b>
+ <ul><li>Left thumb: drag anywhere on the left side to walk.</li><li><b>RIDE</b> to ride your pet: it is faster. Tap a pet to squish it.</li><li>Right thumb: drag on the right side to turn the camera. Pinch with two fingers to zoom.</li><li><b>JUMP</b> to jump (hold for a higher jump). <b>USE</b> works when a green prompt shows.</li><li>The gold arrow at the top always shows your next step. Tap it for a hint.</li><li>At an experiment station, use the buttons on the card that appears, then <b>TEST</b>.</li><li>☰ opens the camera view (Follow, Close or High), sound, music, settings and help.</li></ul>
+ <b>Keyboard</b>
+ <ul><li>W A S D or arrow keys: walk. Space: jump.</li><li>E or Enter: use. C: change the camera view (Follow, Close or High). R: ride your pet. Click a pet to squish it.</li><li>The gold arrow at the top always shows your next step. At an experiment station, click the buttons on its card, then TEST.</li><li>Mouse drag, or the , and . keys: turn the camera. Mouse wheel, or - and =: zoom.</li><li>L or 📘: the Learning Atlas (all 55 lessons). B or 🐾: the Pet Book. Esc closes them.</li><li>H: this help.</li></ul>
+ <p><b>Lessons:</b> a 📘 post stands next to some experiments. Walk up and USE it to read the lesson, try a quick check or test out. All optional: nothing is lost by a wrong answer.</p>
+ <p class="proto">This is a separate test of a 3D world. It doesn't touch your Squish Cosmos saves, pets or progress.</p>
+ <button class="act" id="bHelpClose">Let's go</button>
+</div></div>
+<div id="pl" role="dialog" aria-modal="true" aria-labelledby="plT"><div class="box" id="plBox"></div></div>
+<div id="fade"></div>
+<div id="perf"></div>
+<script src="three.min.js"></script>
+<script src="curriculum.js"></script>
+<script src="speech.js"></script>
+<script src="legacy.js"></script>
+<script src="benches.js"></script>
+<script src="arena.js"></script>
+<script src="game/01-core.js"></script>
+<script src="game/02-scenery.js"></script>
+<script src="game/03-moon.js"></script>
+<script src="game/04-zones.js"></script>
+<script src="game/05-progress.js"></script>
+<script src="game/06-learn.js"></script>
+<script src="game/07-home.js"></script>
+<script src="game/08-loop.js"></script>
+<script src="game/09-players.js"></script>
+</body>
+</html>
+
