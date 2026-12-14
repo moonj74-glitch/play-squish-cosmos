@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Squish World">
@@ -17,8 +17,8 @@
 <body>
 <canvas id="c" tabindex="0" aria-label="Squish Cosmos 3D world"></canvas>
 <div class="hud" id="hudL">
- <span class="chip" title="Stardust collected in this prototype"><span class="ic">✦</span><span id="dust">0</span></span>
- <span class="chip" title="Star types made in the Star Forge"><span class="ic">★</span><span id="stars">0/5</span></span>
+ <span class="chip" title="Stardust collected in this prototype"><span class="ic" aria-hidden="true">✦</span><span class="sronly">Stardust:</span><span id="dust">0</span></span>
+ <span class="chip" title="Star types made in the Star Forge"><span class="ic" aria-hidden="true">★</span><span class="sronly">Star types made in the Star Forge:</span><span id="stars">0/5</span></span>
  <span class="proto">World prototype</span>
 </div>
 <div class="hud" id="hudLoc"><span class="chip" id="loc" aria-live="polite">Neighbourhood</span><button class="chip btn" id="needChip" style="display:none" aria-label="Your pet needs something">🐾</button><button class="chip btn" id="gwPtr" style="display:none"><span id="gwArrow" aria-hidden="true">⬆</span><span id="gwTarget">Next step</span><span id="gwDist"></span></button></div>
@@ -35,10 +35,14 @@
  </div>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="obs" role="status" aria-live="polite"><button class="x" aria-label="Close this observation">✕</button><div class="t"></div><div class="m"></div></div>
+<div id="saveWarn" role="alert"><span>This device isn't saving right now. Open ☰ ⚙ Settings → Save Code to keep your progress.</span><button>OK</button></div>
 <div id="prompt" aria-live="polite"></div>
 <div id="benchCard" role="status" aria-live="polite"></div>
 <div id="chat" aria-live="polite"></div>
 <div id="flash" aria-hidden="true"></div>
+<div id="boot" aria-live="polite">Loading the cosmos…</div>
+<div id="nogl" role="alertdialog" aria-label="3D graphics unavailable"><div><b>Your browser can't draw the 3D world.</b><br>Your saved progress is safe on this device.<br>Try reloading, turning off Lockdown Mode for this site,<br>or opening the game in an up-to-date Safari or Chrome.<br><button onclick="location.reload()">Reload</button></div></div>
 <div id="ctxlost" role="alertdialog" aria-label="Graphics paused"><div><b>The graphics paused.</b><br>Your progress is saved.<br><button id="ctxReload">Tap to reload</button></div></div>
 <div id="card" role="dialog" aria-live="polite"></div>
 <button class="chip btn" id="bRide" aria-pressed="false" title="Ride your pet (R)">🐾 <span id="rideLbl">Ride</span></button>
@@ -63,6 +67,9 @@
 <div id="pl" role="dialog" aria-modal="true" aria-labelledby="plT"><div class="box" id="plBox"></div></div>
 <div id="fade"></div>
 <div id="perf"></div>
+<!-- Load order matters: every script below shares one set of global names, and game/01 … 09 run in number order.
+     A function may be defined in an earlier part and used by a later one (some 06-learn.js functions are marked
+     "from 07-home.js"); keep this order when adding or moving code. sw.js lists the same files for offline play. -->
 <script src="three.min.js"></script>
 <script src="curriculum.js"></script>
 <script src="speech.js"></script>
