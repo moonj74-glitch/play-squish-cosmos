@@ -31,7 +31,7 @@ function bossIntroPanel(){const o=LX.o,Bd=LEG.bosses[o],p=orbitProgress(o),open=
  return `<div class="eyebrow" style="color:#ff4d6d">Orbit ${o} boss · ${esc(Bd.corp)}</div><h2 id="lxT">${esc(Bd.name)}</h2><p>“${esc(Bd.intro)}”</p>
  <p class="model">Battle with Orbit ${o}'s mission questions. Each right answer is a hit (it has ${7+o} HP); each miss costs a shield (you have 4). Losing costs nothing: train and come back.</p>
  ${won?'<p class="reward">Beaten! Battle again any time for practice.</p>':''}${!orbitOpen(o)?`<p class="try">Opens after you beat the Orbit ${o-1} boss.</p>`:!open?`<p class="try">Finish ${p.need-p.done} more of this orbit's experiments or lessons first (${p.done} of ${p.need} needed).</p>`:''}
- <div class="lxbtns">${window.SQC_ARENA?`<button class="act" data-lx="arena" ${open||won?'':'disabled'}>⚔ Battle in 3D!</button>`:''}<button class="act ${window.SQC_ARENA?'alt':''}" data-lx="bossgo" ${open||won?'':'disabled'}>${window.SQC_ARENA?'Classic battle':'⚔ Battle!'}</button><button class="act alt" data-lx="atlas">📘 This orbit's lessons</button></div>`;}
+ <div class="lxbtns">${window.SQC_ARENA?`<button class="act" data-lx="arena" ${open||won?'':'disabled'}>⚔ Battle in 3D!<span class="sronly"> (you move around by sight; the Classic battle has the same questions and works with a screen reader)</span></button>`:''}<button class="act ${window.SQC_ARENA?'alt':''}" data-lx="bossgo" ${open||won?'':'disabled'}>${window.SQC_ARENA?'Classic battle':'⚔ Battle!'}</button><button class="act alt" data-lx="atlas">📘 This orbit's lessons</button></div>`;}
 function startBossBattle(o){const qs=shuf(CUR.bank.filter(q=>q.id.split('-')[0]===String(o)).slice());LX.view='boss';LX.o=o;LX.boss={hp:7+o,max:7+o,sh:4,maxSh:4,hq:0,hBonus:0,streak:0,best:0,correct:0,learnedNow:0,msg:'',paid:false};
  LX.q={mode:'boss',qs,i:0,res:[],pick:null,opts:shuf([qs[0].a,...qs[0].w]),shownAt:performance.now()};lxRender();}
 function bossAnswer(ok){const Bt=LX.boss;if(ok){Bt.hp--;const st=BOSS3D[LX.o];if(st)st.hit=1;}else Bt.sh--;}
@@ -278,6 +278,9 @@ let ARX=null,arenaO=0;const ARSET={ar:{},diff:'normal'};
 const arenaOn=()=>document.body.classList.contains('in-arena');
 function arenaHost(){if(ARX||!window.SQC_ARENA)return ARX;
  const st=document.createElement('style');st.textContent=window.SQC_ARENA_CSS||'';document.head.appendChild(st);ARSET.ar=Object.assign({},SAVE.arSet||{});
+ /* GREV Z.ai H1: with the device's Reduce Motion on, the arena's Calm camera starts on until the player picks it in the
+    arena menu; that automatic 'on' is not written to the save, so turning Reduce Motion off later is honoured. */
+ const autoCalm=typeof ARSET.ar.calm!=='boolean'&&DETAIL_MOTION.matches;if(autoCalm)ARSET.ar.calm=true;
  const ALLQ={};for(let o=1;o<=8;o++)ALLQ[o]=CUR.bank.filter(q=>q.id.split('-')[0]===String(o));
  const SFXMAP={good:'coin',bad:'fizzle',boing:'jump',orb:'crystal',rare:'hatch',tap:'lever',whoosh:'launch'};
  ARX=window.SQC_ARENA({toast,esc,rnd:a=>a[Math.floor(Math.random()*a.length)],shuffle:shuf,sfx:(n)=>{const k=SFXMAP[n]||n;if(SFX[k])SFX[k]();},buzz:()=>{},musicDuck:()=>{},
@@ -286,7 +289,7 @@ function arenaHost(){if(ARX||!window.SQC_ARENA)return ARX;
   finishBoss:(win)=>{const r=ARX.R||{},o=arenaO;LX={id:CUR.lessons.find(l=>l.o===o).id,view:'boss',i:0,o,boss:{hp:win?0:1,max:7+o,sh:r.shields||0,maxSh:r.maxSh||4,hq:r.hq||0,hBonus:r.hBonus||0,streak:0,best:r.streak||0,correct:r.correct||0,learnedNow:r.learnedNow||0,msg:'',paid:false}};hideCard();$('#lx').classList.add('on');finishBossBattle();},
   recordQ:(q,ok)=>{const M={learnedNow:0,correct:0,streak:0,hq:0,hBonus:0,best:0,msg:''};questionAnswered(M,q,ok);},
   learnClear1:id=>learnClear(id),qBox:id=>(SAVE.q[id]||{}).b||0,wPick:arr=>{let tot=0;const ws=arr.map(q=>{const w=qWeight(q);tot+=w;return w;});let r=Math.random()*tot;for(let i=0;i<arr.length;i++){r-=ws[i];if(r<0)return arr[i];}return arr[arr.length-1];},
-  crewName:()=>'',captainSpec:()=>null,HUMANS:{},save:()=>{SAVE.arSet=Object.assign({},ARSET.ar);persist();},
+  crewName:()=>'',captainSpec:()=>null,HUMANS:{},save:()=>{const a=Object.assign({},ARSET.ar);if(autoCalm&&a.calm===true&&typeof (SAVE.arSet||{}).calm!=='boolean')delete a.calm;SAVE.arSet=a;persist();},
   S:{set:ARSET,name:'Captain',get q(){return SAVE.q;},get stats(){return SAVE.stats;}},ALLQ,Q2C:QOWNER,LESSON:LES,BOSSES:LEG.bosses});
  return ARX;}
 function arenaGo(o){const A=arenaHost();if(!A)return false;rideOff();if(LX)lxClose();hideCard();arenaO=o;keys.clear();A.arenaStart(o);return true;}

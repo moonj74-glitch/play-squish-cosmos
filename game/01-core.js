@@ -12,7 +12,7 @@ const angDiff=(a,b)=>{let d=(b-a)%TAU;if(d>PI)d-=TAU;if(d<-PI)d+=TAU;return d;};
 const ease=(t)=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
 const TOUCH=matchMedia('(pointer: coarse)').matches||('ontouchstart' in window&&navigator.maxTouchPoints>0);
 // BEST1: the last few page errors are kept for the device report (Settings); nothing is sent anywhere
-const BUILD='WORLDv18.2 PLAYERS',ERRS=[];let ctxLost=false,ctxLosses=0;
+const BUILD='WORLDv18.3 PLAYERS',ERRS=[];let ctxLost=false,ctxLosses=0;
 addEventListener('error',e=>{ERRS.push(String(e.message||e.type).slice(0,160)+(e.lineno?' @'+e.lineno:''));if(ERRS.length>5)ERRS.shift();});
 addEventListener('unhandledrejection',e=>{ERRS.push('promise: '+String(e.reason&&e.reason.message||e.reason).slice(0,160));if(ERRS.length>5)ERRS.shift();});
 if(TOUCH)document.body.classList.add('touch');
@@ -48,6 +48,10 @@ async function playersUpdate(change) {
 }
 if(!PL.had){try{const old=localStorage.getItem('sqcw1.proto');if(old!==null&&localStorage.getItem(PREBAK)===null)localStorage.setItem(PREBAK,old);if(localStorage.getItem(PKEY)===null)playersWrite(PL);}catch(e){}}
 let PID=PL.last,GATE=false;const PLX={view:null,id:null,err:''};
+/* GREV Z.ai M1: the generated arena.js (launch-pad probe, probeHold) reads the original game's PASSIVE global (the player
+   whose tab only watches). The world has no watch-only tab, so it is always null; without this line the probe loop
+   threw "PASSIVE is not defined" on its first frame. */
+let PASSIVE=null;
 {let s=null;try{s=sessionStorage.getItem(PSESS);}catch(e){}if(PL.list.some(p=>p.id===s))PID=s;const me=PL.list.find(p=>p.id===PID);if((PL.list.length>1||me.pin)&&s!==PID)GATE=true;}
 /* ---------- the save (the world's own sqcw1.* keys only; never reads or writes the game's sqc2.* or squishCosmos.* keys) ---------- */
 /* GREV P-04: a test address with 'fresh' in it (#wtest-fresh) starts empty and saves to its own key, so it can never
