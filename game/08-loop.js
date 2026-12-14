@@ -248,10 +248,16 @@ function critNear(r){if(!W.crit)return null;let best=null,bd=r;for(const k of W.
 function today(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
 function bestEgg(){let e='solar';for(const k of EGG_KEYS)if(orbitOpen(LEG.eggs[k].orbit))e=k;return e;}
 const GAP0=SAVE.seenAt||0;   // when this player last opened the world (before this visit)
-function dailyCheck(){SAVE.seenAt=Date.now();const d=today();if(SAVE.lastDaily===d)return null;SAVE.lastDaily=d;
+/* GREV r3 (Vibe C5): the day still turns at local midnight (the original rule), but a date that goes back by a day
+   (flying west, a clock set back) no longer gives a second Daily Star for a day already rewarded. A saved date more
+   than a day ahead (a clock that was wrong) is ignored, as before. */
+function dayNum(s){const m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s||'');return m?Math.round(Date.UTC(+m[1],m[2]-1,+m[3])/864e5):null;}
+function dailyDue(last,d){const a=dayNum(last),b=dayNum(d);if(a===null||b===null)return last!==d;return b>a||a-b>1;}
+function dailyCheck(){SAVE.seenAt=Date.now();const d=today();if(!dailyDue(SAVE.lastDaily,d))return null;SAVE.lastDaily=d;
  if(!SAVE.pets.length&&!SAVE.beaten.length){persist();return null;}   /* first day: the starting egg is the gift */
- const e=bestEgg();if((SAVE.free[e]||0)<99)SAVE.free[e]=(SAVE.free[e]||0)+1;persist();
- softToast(`🌟 Daily Star! A free ${LEG.eggs[e].name} is waiting beside the Orbit ${LEG.eggs[e].orbit} entrance.`,6500);return e;}
+ const e=bestEgg(),full=(SAVE.free[e]||0)>=99;if(!full)SAVE.free[e]=(SAVE.free[e]||0)+1;persist();
+ softToast(full?`🌟 Daily Star! Your basket of free ${LEG.eggs[e].name}s is full (99). Hatch some to make room for tomorrow's.`   /* GREV r3 (Vibe C9) */
+  :`🌟 Daily Star! A free ${LEG.eggs[e].name} is waiting beside the Orbit ${LEG.eggs[e].orbit} entrance.`,6500);return e;}
 /* GREV P-07: iPhone Safari may clear a website's storage after 7 days without a visit, so the reminder starts with the
    first pet, and also comes back after any gap of 5 or more days (gap = time since the last visit, SAVE.seenAt) */
 function bkNudge(){const worth=SAVE.pets.length>=1||SAVE.beaten.length>0,day=864e5,now=Date.now(),gap=!!(GAP0&&now-GAP0>=5*day&&(!SAVE.bk||now-SAVE.bk>=5*day));if(!worth)return false;
@@ -262,9 +268,12 @@ function a2hsTip(){if(SAVE.a2hsTip||!isIOS()||isStandalone())return false;SAVE.a
  softToast('📱 Tip: in Safari tap Share, then Add to Home Screen, to play full screen. The Home Screen app keeps its own progress: see ⚙ Settings.',8000);return true;}
 /* vibration: the original game's patterns; iPhone Safari has no vibrate(), so flipping a hidden native switch gives one
    light tap (iOS 18 or newer, only during a tap) */
+/* GREV r3 (Vibe C7): which way to vibrate is decided once, and the hidden switch is made once and reused */
+let BUZ_V=null,BUZ_SW=null;
 function buzz(k){if(SAVE.hapOff)return;const p=(LEG.hap||{})[k];if(!p)return;if(TEST)(window.__bz=window.__bz||[]).push(k);
- try{if(typeof navigator.vibrate==='function'){navigator.vibrate(p);return;}}catch(e){}
- try{const l=document.createElement('label'),i=document.createElement('input');l.style.display='none';l.setAttribute('aria-hidden','true');i.type='checkbox';i.setAttribute('switch','');l.appendChild(i);document.head.appendChild(l);l.click();l.remove();}catch(e){}}
+ if(BUZ_V===null)BUZ_V=typeof navigator.vibrate==='function';
+ try{if(BUZ_V){navigator.vibrate(p);return;}}catch(e){}
+ try{if(!BUZ_SW||!BUZ_SW.isConnected){const l=document.createElement('label'),i=document.createElement('input');l.style.display='none';l.setAttribute('aria-hidden','true');i.type='checkbox';i.tabIndex=-1;i.setAttribute('switch','');l.appendChild(i);document.head.appendChild(l);BUZ_SW=l;}BUZ_SW.click();}catch(e){}}
 for(const [k,h] of [['crystal','good'],['fizzle','bad'],['hatch','reveal'],['squish','good'],['crack','crack'],['mount','good']]){const f=SFX[k];if(f)SFX[k]=(...a)=>{f(...a);buzz(h);};}
 /* pet chat */
 const CHAT={on:null,cd:TEST?Infinity:50,tapAt:-99},chatV=new T.Vector3();

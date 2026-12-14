@@ -12,7 +12,7 @@ const angDiff=(a,b)=>{let d=(b-a)%TAU;if(d>PI)d-=TAU;if(d<-PI)d+=TAU;return d;};
 const ease=(t)=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
 const TOUCH=matchMedia('(pointer: coarse)').matches||('ontouchstart' in window&&navigator.maxTouchPoints>0);
 // BEST1: the last few page errors are kept for the device report (Settings); nothing is sent anywhere
-const BUILD='WORLDv18.3 PLAYERS',ERRS=[];let ctxLost=false,ctxLosses=0;
+const BUILD='WORLDv18.4 PLAYERS',ERRS=[];let ctxLost=false,ctxLosses=0;
 addEventListener('error',e=>{ERRS.push(String(e.message||e.type).slice(0,160)+(e.lineno?' @'+e.lineno:''));if(ERRS.length>5)ERRS.shift();});
 addEventListener('unhandledrejection',e=>{ERRS.push('promise: '+String(e.reason&&e.reason.message||e.reason).slice(0,160));if(ERRS.length>5)ERRS.shift();});
 if(TOUCH)document.body.classList.add('touch');
@@ -116,14 +116,18 @@ function persist() {
     saveBase = text;
     return true;
   } catch (e) {
-    saveWarn();
+    saveWarn(e);
     return false;
   }
 }
 /* GREV P-06: when this browser refuses to save (storage full, private mode, storage blocked), say so once per session
    in a banner that stays until it is closed, instead of failing silently. */
 let saveWarned=false;
-function saveWarn(){if(saveWarned)return;saveWarned=true;try{const el=document.getElementById('saveWarn');if(!el)return;el.classList.add('on');
+/* GREV r3 (Vibe C3): when the reason is a full storage quota, the banner says so */
+function saveWarn(err){if(saveWarned)return;saveWarned=true;try{const el=document.getElementById('saveWarn');if(!el)return;
+ const full=err&&(err.name==='QuotaExceededError'||err.name==='NS_ERROR_DOM_QUOTA_REACHED'||err.code===22||err.code===1014),sp=el.querySelector('span');
+ if(full&&sp)sp.textContent="This device's storage for the game is full, so progress isn't saving. Open ☰ ⚙ Settings → Make a Save Code to keep your progress.";
+ el.classList.add('on');
  const b=el.querySelector('button');if(b)b.addEventListener('click',()=>el.classList.remove('on'),{once:true});}catch(e){}}
 
 /* ---------- sound (tiny synth; starts on the first tap or key) ---------- */
