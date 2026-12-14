@@ -21,7 +21,7 @@ window.SQC_BENCHES = function (K) {
       const fus = s[0] === 0, hot = s[1] === 2, star = s[2];
       R.core.scale.setScalar(star ? 1.45 : 1); R.core.material.color.setHex(star ? 0x9fd0ff : 0xffb84d); R.halo.scale.setScalar(star ? 4.2 : 2.4);
       R.big.visible = !fus; R.nuc.forEach((n) => (n.visible = fus));
-      const lum = star ? 'Rigel gives off tens of thousands of times more energy each second than the Sun.' : 'Luminosity: the Sun = 1 Sun (total energy given off each second).';
+      const lum = star ? 'Rigel gives off about a hundred thousand times more energy each second than the Sun.' : 'Luminosity: the Sun = 1 Sun (total energy given off each second).';
       if (!fus) return ['Fission: a big uranium nucleus splits into pieces.', 'That is how nuclear power plants work, not how stars shine.'];
       if (!hot) return [`Hydrogen nuclei at ${['5,500 °C', '1 million °C'][s[1]]}: they bounce apart.`, 'Not hot and squeezed enough to fuse. ' + lum];
       return ['Fusion! Hydrogen nuclei join to make helium.', 'A tiny bit of mass becomes a lot of energy: the star shines. ' + lum];
@@ -773,15 +773,15 @@ window.SQC_BENCHES = function (K) {
   /* =============================== ORBIT 8: RESEARCH =============================== */
   B['o8-balance'] = {
     name: 'Star Balance Scale',
-    ctrls: [{ n: 'Core fusion', v: ['slowed a little', 'balanced', 'sped up a little'] }, { n: 'Star mass', v: ['1 Sun', '5 Suns'] }, { n: 'Spectral class', v: ['O', 'B', 'A', 'F', 'G', 'K', 'M'] }],
+    ctrls: [{ n: 'Core fusion', v: ['slowed a little', 'balanced', 'sped up a little'] }, { n: 'Star mass', v: ['1 Sun', '5 Suns'] }, { n: 'Spectral class (separate quiz)', v: ['O', 'B', 'A', 'F', 'G', 'K', 'M'] }],
     build(K, g) { const st = K.sph(g, .55, 0xffd76a, 0, 0, 0, { em: 0xffb84d, ei: .3, op: .9 }); const ins = [0, 1, 2, 3].map((i) => { const c = K.cone(g, .08, .25, 0xff7fbf, 0, 0, 0, { basic: true }); return c; }); const outs = [0, 1, 2, 3].map((i) => K.cone(g, .08, .25, 0x7de0ff, 0, 0, 0, { basic: true })); return { st, ins, outs }; },
     view(s, R) { const f = s[0] - 1, M = s[1] ? 5 : 1, cls = 'OBAFGKM'[s[2]]; R.st.scale.setScalar(1 - f * .12); R.st.material.color.setHex([0x9bb0ff, 0xaabfff, 0xcad7ff, 0xf8f7ff, 0xfff4ea, 0xffd2a1, 0xffcc6f][s[2]]);
       [R.ins, R.outs].forEach((set, k) => set.forEach((c, i) => { const a = i * PI / 2, r = k ? .85 : .75; c.position.set(Math.cos(a) * r, Math.sin(a) * r, 0); c.rotation.z = a + (k ? -PI / 2 : PI / 2); c.scale.setScalar(k ? 1 + f * .3 : 1); }));
-      const life = 10 * Math.pow(M, -2.5);
-      return [f === 0 ? 'Balanced: inward gravity equals outward pressure in every layer.' : f < 0 ? 'Fusion slowed: pressure drops, the core squeezes and heats, and fusion speeds back up.' : 'Fusion sped up: pressure rises, the core expands and cools, and fusion slows back down.', `${M} Sun${M > 1 ? 's' : ''}: ${M > 1.3 ? 'the CNO cycle (hotter core)' : 'mostly the proton–proton chain'}; lifetime about ${life >= 1 ? life + ' billion' : Math.round(life * 1000) + ' million'} years. Class ${cls}${cls === 'G' ? ' (like the Sun)' : ''}.`]; },
+      const life = M > 1 ? 0.1 : 10; // GREV P-12: same values as the Star Forge table (1 Sun about 10 billion years, 5 Suns about 100 million)
+      return [f === 0 ? 'Balanced: inward gravity equals outward pressure in every layer.' : f < 0 ? 'Fusion slowed: pressure drops, the core squeezes and heats, and fusion speeds back up.' : 'Fusion sped up: pressure rises, the core expands and cools, and fusion slows back down.', `${M} Sun${M > 1 ? 's' : ''}: ${M > 1.3 ? 'the CNO cycle (hotter core)' : 'mostly the proton–proton chain'}; lifetime about ${life >= 1 ? life + ' billion' : Math.round(life * 1000) + ' million'} years. Class ${cls}${cls === 'G' && M === 1 ? ' (like the Sun)' : ''}.`]; },
     goals: [
       { ask: 'Set the star in steady balance.', ok: (s) => s[0] === 1, hint: () => 'Gravity in, pressure out: neither should win.', yes: 'Hydrostatic balance: a thermostat keeps it steady.' },
-      { ask: 'Give the star a core hot enough for the CNO cycle.', ok: (s) => s[1] === 1, hint: () => 'Above about 1.3 Sun masses, the CNO cycle takes over.', yes: '5 Suns: CNO cycle, and only about 180 million years of life.' },
+      { ask: 'Give the star a core hot enough for the CNO cycle.', ok: (s) => s[1] === 1, hint: () => 'Above about 1.3 Sun masses, the CNO cycle takes over.', yes: '5 Suns: CNO cycle, and only about 100 million years of life.' },
       { ask: 'Set the Sun\'s spectral class.', ok: (s) => s[2] === 4, hint: (s) => `O B A F G K M runs hottest to coolest. Now: ${'OBAFGKM'[s[2]]}.`, yes: 'The Sun is a G star.' }],
     done: 'Gravity vs pressure, fusion routes, classes and lifetimes.',
   };
