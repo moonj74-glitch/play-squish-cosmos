@@ -48,7 +48,7 @@ function setMode(m){if(!MODES[m]||!CAMS.includes(m))m=CAM0;cam.mode=m;$('#camLbl
 function camNext(){setMode(CAMS[(CAMS.indexOf(cam.mode)+1)%CAMS.length]);}
 function updateCamera(dt,now){const M=MODES[cam.mode];const k=1-Math.exp(-dt*9);cam.tx=lerp(cam.tx,P.x,k);cam.tz=lerp(cam.tz,P.z,k);if(cam.watchT>0)cam.watchT-=dt;cam.ty=lerp(cam.ty,cam.watchT>0?Math.max(P.y+1,cam.watchY):P.y+1,1-Math.exp(-dt*5));
  const spd=Math.hypot(P.vx,P.vz);
- if(cam.focusT>0){cam.focusT-=dt;if(cam.dragging)cam.focusT=0;else cam.yaw+=angDiff(cam.yaw,cam.focusYaw)*Math.min(1,dt*4);}
+ if(cam.focusT>0){cam.focusT-=dt;if(cam.dragging)cam.focusT=0;else if(DETAIL_MOTION.matches){cam.yaw=cam.focusYaw;cam.focusT=0;}else cam.yaw+=angDiff(cam.yaw,cam.focusYaw)*Math.min(1,dt*4);}   // GREV P-10: reduced motion cuts instead of swinging
  else if(M.turn&&spd>1&&!cam.dragging&&now-cam.lastDrag>900){const want=P.f+PI,d=angDiff(cam.yaw,want);if(Math.abs(d)<2.6)cam.yaw+=d*Math.min(1,dt*M.turn*clamp(spd/6,0,1));}
  const tgtD=M.d*cam.zoom*(cam.mode==='adv'&&W.camIn||1)*(RIDE?1.15:1),tgtP=clamp(M.pitch+(cam.mode==='high'&&W.camPitch||0)+cam.pitchAdj,.12,1.3);cam.d=lerp(cam.d,tgtD,1-Math.exp(-dt*6));cam.pitch=lerp(cam.pitch,tgtP,1-Math.exp(-dt*6));
  const cx=cam.tx+Math.sin(cam.yaw)*Math.cos(cam.pitch)*cam.d,cy=cam.ty+Math.sin(cam.pitch)*cam.d,cz=cam.tz+Math.cos(cam.yaw)*Math.cos(cam.pitch)*cam.d;
@@ -86,7 +86,11 @@ function endPtr(e){if(e.type==='pointerup'){const l=look.get(e.pointerId),now=pe
  if(e.pointerId===stick.id){stick.id=null;stick.x=stick.y=0;$('#joyBase').style.display='none';}if(look.delete(e.pointerId)){pinch0=0;if(!look.size){cam.dragging=false;cam.lastDrag=performance.now();}else{const [a]=[...look.values()];}}}
 canvas.addEventListener('pointerup',endPtr);canvas.addEventListener('pointercancel',endPtr);canvas.addEventListener('lostpointercapture',endPtr);
 canvas.addEventListener('wheel',e=>{e.preventDefault();cam.zoom=clamp(cam.zoom*(e.deltaY>0?1.1:1/1.1),.55,1.7);},{passive:false});
-document.addEventListener('gesturestart',e=>e.preventDefault());
+// GREV P-16: pinch-zoom stays blocked over the 3D world and its controls, but lesson, help and player panels can be zoomed
+document.addEventListener('gesturestart',e=>{const t=e.target;if(!(t&&t.closest&&t.closest('#lx,#help,#pl,#card')))e.preventDefault();});
+/* GREV P-09: iPhone Safari unlocks sound on a finished tap (touchend or click), not always on pointerdown, so those also
+   start the sound once (audio() resumes a suspended context every time it is called) */
+for(const ev of ['touchend','click','keydown'])document.addEventListener(ev,()=>audio(),{once:true,capture:true,passive:true});
 function holdBtn(el,down,up){el.addEventListener('pointerdown',e=>{audio();e.preventDefault();el.classList.add('down');down();try{el.setPointerCapture(e.pointerId);}catch(_){}});
  const u=e=>{el.classList.remove('down');up&&up();};el.addEventListener('pointerup',u);el.addEventListener('pointercancel',u);el.addEventListener('lostpointercapture',u);el.addEventListener('contextmenu',e=>e.preventDefault());}
 holdBtn($('#bJump'),()=>{P.jbuf=.13;jumpHeld=true;},()=>{jumpHeld=false;});
@@ -243,12 +247,15 @@ function critNear(r){if(!W.crit)return null;let best=null,bd=r;for(const k of W.
    or a boss beaten and no Save Code copied in 14 days, a reminder at most every 5 days. */
 function today(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
 function bestEgg(){let e='solar';for(const k of EGG_KEYS)if(orbitOpen(LEG.eggs[k].orbit))e=k;return e;}
-function dailyCheck(){const d=today();if(SAVE.lastDaily===d)return null;SAVE.lastDaily=d;
+const GAP0=SAVE.seenAt||0;   // when this player last opened the world (before this visit)
+function dailyCheck(){SAVE.seenAt=Date.now();const d=today();if(SAVE.lastDaily===d)return null;SAVE.lastDaily=d;
  if(!SAVE.pets.length&&!SAVE.beaten.length){persist();return null;}   /* first day: the starting egg is the gift */
  const e=bestEgg();if((SAVE.free[e]||0)<99)SAVE.free[e]=(SAVE.free[e]||0)+1;persist();
  softToast(`🌟 Daily Star! A free ${LEG.eggs[e].name} is waiting beside the Orbit ${LEG.eggs[e].orbit} entrance.`,6500);return e;}
-function bkNudge(){const worth=SAVE.pets.length>=3||SAVE.beaten.length>0;if(!worth)return false;const day=864e5,now=Date.now();
- if(SAVE.bk&&now-SAVE.bk<14*day)return false;if(SAVE.bkNag&&now-SAVE.bkNag<5*day)return false;SAVE.bkNag=now;persist();
+/* GREV P-07: iPhone Safari may clear a website's storage after 7 days without a visit, so the reminder starts with the
+   first pet, and also comes back after any gap of 5 or more days (gap = time since the last visit, SAVE.seenAt) */
+function bkNudge(){const worth=SAVE.pets.length>=1||SAVE.beaten.length>0,day=864e5,now=Date.now(),gap=!!(GAP0&&now-GAP0>=5*day&&(!SAVE.bk||now-SAVE.bk>=5*day));if(!worth)return false;
+ if(!gap){if(SAVE.bk&&now-SAVE.bk<14*day)return false;if(SAVE.bkNag&&now-SAVE.bkNag<5*day)return false;}SAVE.bkNag=now;persist();
  softToast(SAVE.bk?'It has been a while! Keep your pets safe: ☰ ⚙ Settings → Make a Save Code → Copy.':'Keep your pets safe: ☰ ⚙ Settings → Make a Save Code → Copy, and paste it somewhere safe.',7000);return true;}
 function isIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
 function a2hsTip(){if(SAVE.a2hsTip||!isIOS()||isStandalone())return false;SAVE.a2hsTip=1;persist();

@@ -6,6 +6,14 @@
    change in 3D, and optionally visit the matching original lesson post.
    These observations are new world directions; no curriculum text is rewritten.
    The seventh Orbit 1 activity (gravity) remains at the Moon Drop Tower. */
+/* GREV P-11: a Solar Walk model's latest observation stays on screen (and is read out by screen readers) until the player
+   closes it or walks away, instead of vanishing in a few seconds. */
+const OBS={lab:null};
+function obsShow(title,text,lab){const el=$('#obs');if(!el){toast(text,5800);return;}OBS.lab=lab;
+ el.classList.remove('on');void el.offsetWidth;el.classList.add('on');el.querySelector('.t').textContent=title;
+ setTimeout(()=>{if(OBS.lab===lab)el.querySelector('.m').textContent=text;toastPlace();},60);toastPlace();}
+function obsHide(){OBS.lab=null;const el=$('#obs');if(el&&el.classList.contains('on')){el.classList.remove('on');toastPlace();}}
+{const b=document.querySelector('#obs .x');if(b)b.addEventListener('click',()=>{obsHide();canvas.focus({preventScroll:true});});}
 function buildSolarWalk(){
  const W=newWorld('solar'),s=W.scene;sky(W,0x120b39,0x24165c,45,130);
  s.add(new T.HemisphereLight(0xcfc5ff,0x38306d,1.7));
@@ -92,8 +100,9 @@ function buildSolarWalk(){
    if(a.id==='moon'){main.material.color.setHex(0x397bc5);main.scale.setScalar(.9);orb.visible=true;orb.position.set(k===1?1.75:-1.75,k===2?0:.36,0);orb.material.color.setHex(0xcfc3ff);orb.scale.setScalar(.8);ring.material.opacity=.22;ring.rotation.x=.09;shell.material.opacity=.08;tail.material.opacity=0;}
    if(a.id==='small'){main.material.color.setHex([0x8b8282,0xbf9688,0x8fa9c9][k]);main.geometry=k===0?rockGeo:roundGeo;main.scale.setScalar([.65,.9,.55][k]);orb.visible=false;ring.material.opacity=0;shell.material.opacity=0;tail.material.opacity=k===2?.72:0;}
    drawReadout(a.readout[k]);knob.rotation.y+=PI/3;SFX.lever();if(!lab.seen.includes(k))lab.seen.push(k);
-   learnAct(a.kind);toast(a.obs[k],5800);
+   learnAct(a.kind);obsShow(a.title,a.obs[k],lab);
   };
+  W.anim.push(()=>{if(OBS.lab===lab&&(Math.hypot(P.x-a.x,P.z-(a.z+2.8))>7||$('#benchCard').classList.contains('on')))obsHide();});
   W.items.push({id:'solar-'+a.id,x:a.x,z:a.z+2.8,size:.3,reach:1.3,cue:true,top:2.1,
    label:()=>a.title+': turn the model knob (setting '+((lab.mode+1)%lab.obs.length+1)+' of '+lab.obs.length+')',
    ok:()=>true,act:adjust});

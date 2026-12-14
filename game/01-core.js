@@ -12,10 +12,12 @@ const angDiff=(a,b)=>{let d=(b-a)%TAU;if(d>PI)d-=TAU;if(d<-PI)d+=TAU;return d;};
 const ease=(t)=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
 const TOUCH=matchMedia('(pointer: coarse)').matches||('ontouchstart' in window&&navigator.maxTouchPoints>0);
 // BEST1: the last few page errors are kept for the device report (Settings); nothing is sent anywhere
-const BUILD='WORLDv18.1 PLAYERS',ERRS=[];let ctxLost=false,ctxLosses=0;
+const BUILD='WORLDv18.2 PLAYERS',ERRS=[];let ctxLost=false,ctxLosses=0;
 addEventListener('error',e=>{ERRS.push(String(e.message||e.type).slice(0,160)+(e.lineno?' @'+e.lineno:''));if(ERRS.length>5)ERRS.shift();});
 addEventListener('unhandledrejection',e=>{ERRS.push('promise: '+String(e.reason&&e.reason.message||e.reason).slice(0,160));if(ERRS.length>5)ERRS.shift();});
 if(TOUCH)document.body.classList.add('touch');
+// GREV P-23: the loading notice in index.html goes away once every script has run
+addEventListener('load',()=>{const b=document.getElementById('boot');if(b)b.remove();});
 
 /* ---------- WORLDv18 players, like the original game: each player has their own save on this device and may add a
    4-number PIN. Player 1's save stays at the old key sqcw1.proto, so a save from before WORLDv18 simply is player 1's
@@ -48,11 +50,14 @@ if(!PL.had){try{const old=localStorage.getItem('sqcw1.proto');if(old!==null&&loc
 let PID=PL.last,GATE=false;const PLX={view:null,id:null,err:''};
 {let s=null;try{s=sessionStorage.getItem(PSESS);}catch(e){}if(PL.list.some(p=>p.id===s))PID=s;const me=PL.list.find(p=>p.id===PID);if((PL.list.length>1||me.pin)&&s!==PID)GATE=true;}
 /* ---------- the save (the world's own sqcw1.* keys only; never reads or writes the game's sqc2.* or squishCosmos.* keys) ---------- */
-const SKEY=playerKey(PID);
+/* GREV P-04: a test address with 'fresh' in it (#wtest-fresh) starts empty and saves to its own key, so it can never
+   overwrite a real player's progress. */
+const FRESH=/fresh/.test(location.hash);
+const SKEY=playerKey(PID)+(FRESH?'.fresh':'');
 let saveBase, saveReloadPending=false, warnedSaveConflict=false;
 function playerMe(){return PL.list.find(p=>p.id===PID)||PL.list[0];}
 let SAVE={dust:0,stars:{},hatched:false,starlingColor:null,sound:true,cam:CAM0,camV:2,moon:{got:[],drops:0,rocks:[],clues:[]},learn:{},xq:{},att:[],bench:{},pets:[],cr:{},nu:1,active:null,free:{solar:1},beaten:[],story:[],lum:[],grad:null,music:null,q:{},el:{H:0},elSeen:{},recipes:[],stats:{},fits:{},arSet:{},mods:[null,null,null,null,null,null,null,null,null]};
-if(!GATE){try{saveBase=localStorage.getItem(SKEY);const r=/fresh/.test(location.hash)?null:JSON.parse(saveBase||'null');if(r&&typeof r==='object'){
+if(!GATE){try{saveBase=localStorage.getItem(SKEY);const r=FRESH?null:JSON.parse(saveBase||'null');if(r&&typeof r==='object'){
  SAVE.dust=Math.max(0,Math.min(1e6,+r.dust||0));SAVE.hatched=!!r.hatched;SAVE.sound=r.sound!==false;SAVE.cam=r.cam==='close'?'close':r.camV===2&&(r.cam==='high'||r.cam==='adv')?r.cam:CAM0; // camera view: Close is kept; a save from before the Follow view (no camV) gets the default
  if(typeof r.starlingColor==='string'&&/^#[0-9a-f]{6}$/i.test(r.starlingColor))SAVE.starlingColor=r.starlingColor;
  if(r.stars&&typeof r.stars==='object')for(const k of ['bd','rd','sun','white','blue'])if(r.stars[k])SAVE.stars[k]=Math.min(9999,+r.stars[k]||0);
@@ -73,7 +78,7 @@ if(!GATE){try{saveBase=localStorage.getItem(SKEY);const r=/fresh/.test(location.
  if(r.cr&&typeof r.cr==='object')for(const [id,v] of Object.entries(r.cr))if(CIDS.has(id)&&v&&int(v.n,1,1e5))SAVE.cr[id]={n:v.n,s:int(v.s,0,v.n)?v.s:0};
  SAVE.nu=Math.max(1,...SAVE.pets.map(p=>p.u+1),int(r.nu,1,1e7)?r.nu:1);if(SAVE.pets.some(p=>p.u===r.active))SAVE.active=r.active;
  if(r.free&&typeof r.free==='object'){SAVE.free={};for(const [k,v] of Object.entries(r.free))if(EIDS.has(k)&&int(v,0,99))SAVE.free[k]=v;}
- if(r.pendEgg&&EIDS.has(r.pendEgg.egg))SAVE.pendEgg={egg:r.pendEgg.egg,free:!!r.pendEgg.free};if(r.eggTip)SAVE.eggTip=1;if(r.rideTip)SAVE.rideTip=1;if(r.hubSeen)SAVE.hubSeen=1;const MK=Object.keys((L0.music)||{});if(MK.includes(r.music))SAVE.music=r.music;
+ if(r.pendEgg&&EIDS.has(r.pendEgg.egg)){SAVE.pendEgg={egg:r.pendEgg.egg,free:!!r.pendEgg.free};if(int(r.pendEgg.n,1,5)){SAVE.pendEgg.n=r.pendEgg.n;SAVE.pendEgg.ok=int(r.pendEgg.ok,0,r.pendEgg.n)?r.pendEgg.ok:0;}}if(r.eggTip)SAVE.eggTip=1;if(r.rideTip)SAVE.rideTip=1;if(r.hubSeen)SAVE.hubSeen=1;const MK=Object.keys((L0.music)||{});if(MK.includes(r.music))SAVE.music=r.music;
  // WORLDv7: question boxes (original spaced repetition), elements, recipes found, stats
  const QIDS=new Set(C0.bank?C0.bank.map(q=>q.id):[]);if(r.q&&typeof r.q==='object')for(const [id,v] of Object.entries(r.q))if(QIDS.has(id)&&v&&int(v.b,0,5))SAVE.q[id]={b:v.b,r:int(v.r,0,1e6)?v.r:0,w:int(v.w,0,1e6)?v.w:0};
  const ELKS=new Set((L0.elements||[]).map(e=>e.k));if(r.el&&typeof r.el==='object')for(const [k,v] of Object.entries(r.el))if(ELKS.has(k)&&int(v,0,1e6))SAVE.el[k]=v;
@@ -84,7 +89,7 @@ if(!GATE){try{saveBase=localStorage.getItem(SKEY);const r=/fresh/.test(location.
  if(r.stats&&typeof r.stats==='object')for(const k of ['rounds','answered','correct','bestStreak','fusions','tasks'])if(int(r.stats[k],0,1e7))SAVE.stats[k]=r.stats[k];
  if(Array.isArray(r.beaten))SAVE.beaten=[...new Set(r.beaten.filter(o=>int(o,1,8)))].sort();if(Array.isArray(r.story))SAVE.story=[...new Set(r.story.filter(o=>int(o,1,8)))].sort();const LMS=new Set((L0.lums||[]).map(l=>l.id));if(Array.isArray(r.lum))SAVE.lum=[...new Set(r.lum.filter(id=>LMS.has(id)))];if(int(r.grad,1,4e12)&&SAVE.beaten.length===8)SAVE.grad=r.grad;
  /* BEST4: Daily Star date, backup times, tips seen, vibration off */
- if(typeof r.lastDaily==='string'&&/^\d{4}-\d{1,2}-\d{1,2}$/.test(r.lastDaily))SAVE.lastDaily=r.lastDaily;if(int(r.bk,1,4e12))SAVE.bk=r.bk;if(int(r.bkNag,1,4e12))SAVE.bkNag=r.bkNag;if(r.a2hsTip)SAVE.a2hsTip=1;if(r.hapOff)SAVE.hapOff=1;if(r.chatTip)SAVE.chatTip=1;
+ if(typeof r.lastDaily==='string'&&/^\d{4}-\d{1,2}-\d{1,2}$/.test(r.lastDaily))SAVE.lastDaily=r.lastDaily;if(int(r.bk,1,4e12))SAVE.bk=r.bk;if(int(r.bkNag,1,4e12))SAVE.bkNag=r.bkNag;if(r.a2hsTip)SAVE.a2hsTip=1;if(int(r.seenAt,1,4e12))SAVE.seenAt=r.seenAt;if(r.rematch&&typeof r.rematch==='object'){SAVE.rematch={};for(const [k,v] of Object.entries(r.rematch))if(/^[1-8]$/.test(k)&&typeof v==='string'&&/^\d{4}-\d{1,2}-\d{1,2}$/.test(v))SAVE.rematch[k]=v;}if(r.hapOff)SAVE.hapOff=1;if(r.chatTip)SAVE.chatTip=1;
  /* station modules: 9 build slots, each empty or one known module, never the same module twice */
  {const MDS=new Set((L0.mods||[]).map(m=>m.id)),seen=new Set();if(Array.isArray(r.mods)&&r.mods.length===9)SAVE.mods=r.mods.map(m=>MDS.has(m)&&!seen.has(m)?(seen.add(m),m):null);}}}catch(e){}}
 function saveMatches(current, explain=false) {
@@ -107,9 +112,15 @@ function persist() {
     saveBase = text;
     return true;
   } catch (e) {
+    saveWarn();
     return false;
   }
 }
+/* GREV P-06: when this browser refuses to save (storage full, private mode, storage blocked), say so once per session
+   in a banner that stays until it is closed, instead of failing silently. */
+let saveWarned=false;
+function saveWarn(){if(saveWarned)return;saveWarned=true;try{const el=document.getElementById('saveWarn');if(!el)return;el.classList.add('on');
+ const b=el.querySelector('button');if(b)b.addEventListener('click',()=>el.classList.remove('on'),{once:true});}catch(e){}}
 
 /* ---------- sound (tiny synth; starts on the first tap or key) ---------- */
 let AC=null,BEAT_T=0,BEAT_S=0;   /* BEAT_*: the Music Studio's space beat */
@@ -129,7 +140,9 @@ const SFX={jump:()=>tone(330,.18,'square',.05,1.8),coin:()=>{tone(988,.08,'squar
 
 /* ---------- renderer and camera ---------- */
 const canvas=$('#c');
-const renderer=new T.WebGLRenderer({canvas,antialias:!TOUCH,powerPreference:'high-performance'});
+/* GREV P-08: with WebGL off or unavailable, show a plain message instead of a blank page (progress is untouched) */
+const renderer=(()=>{try{return new T.WebGLRenderer({canvas,antialias:!TOUCH,powerPreference:'high-performance'});}
+ catch(e){const b=document.getElementById('nogl');if(b)b.classList.add('on');const x=document.getElementById('boot');if(x)x.remove();throw e;}})();
 // BEST1: if the graphics driver resets, pause instead of freezing; three.js rebuilds the scene when the context returns
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();ctxLost=true;ctxLosses++;document.getElementById('ctxlost').classList.add('on');});
 canvas.addEventListener('webglcontextrestored',()=>{ctxLost=false;document.getElementById('ctxlost').classList.remove('on');applySize();});

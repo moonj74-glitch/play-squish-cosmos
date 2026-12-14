@@ -36,7 +36,16 @@ function stepPosts(t){for(const p of POSTS)if(p.W===W){p.gem.rotation.y=t*1.2;p.
 /* the lesson panel: home, read (slides), check (3 transfer checks), test (2 mission questions), done, about, atlas */
 let LX=null;const lxOn=()=>!!LX;
 function lxOpen(id,view){if(!LES[id])return;if(cardBench)benchCardShow(null);hideCard();speakStop();LX={id,view:view||'home',i:0,atlasO:LES[id].o};$('#lx').classList.add('on');lxRender();}
-function lxClose(){speakStop();artStop();if(LX&&LX.view==='exam'&&SAVE.pendEgg)refundEgg();if(LX&&(LX.view==='mission'||LX.view==='boss')){if(LX.view==='boss')LX.m=LX.boss;const h=bankMission();if(h)toast(`+${h} Hydrogen from this round was saved.`,4000);}LX=null;$("#lx").classList.remove("on");usePressed=false;useBuf=0;P.jbuf=0;postRefresh();}
+function lxClose(){speakStop();artStop();
+ /* GREV P-13: an Egg Exam closed after its first answer counts as finished with the score so far (the egg hatches);
+    closed before any answer, the egg is refunded as before */
+ if(LX&&LX.view==='exam'&&SAVE.pendEgg){if(LX.q&&LX.q.res.length){finishExam();return;}refundEgg();}if(LX&&(LX.view==='mission'||LX.view==='boss')){if(LX.view==='boss')LX.m=LX.boss;const h=bankMission();if(h)toast(`+${h} Hydrogen from this round was saved.`,4000);}LX=null;$("#lx").classList.remove("on");usePressed=false;useBuf=0;P.jbuf=0;postRefresh();
+ // GREV P-18: focus goes back to whatever opened the panel
+ const op=LXFOCUS.opener;LXFOCUS.on=false;LXFOCUS.opener=null;try{if(op&&op.isConnected&&op!==document.body&&op.focus)op.focus({preventScroll:true});}catch(e){}}
+/* GREV P-18: the lesson panel keeps keyboard focus inside itself (Tab wraps) and remembers what opened it */
+const LXFOCUS={on:false,opener:null};
+$('#lx').addEventListener('keydown',e=>{if(e.key!=='Tab'||!LX)return;const f=[...$('#lxBox').querySelectorAll('button:not([disabled]),[href],input:not([disabled]),textarea,select,summary,[tabindex]:not([tabindex="-1"])')].filter(x=>x.offsetParent!==null);
+ if(!f.length)return;const a=f[0],z=f[f.length-1];if(e.shiftKey&&(document.activeElement===a||!$('#lxBox').contains(document.activeElement))){e.preventDefault();z.focus();}else if(!e.shiftKey&&(document.activeElement===z||!$('#lxBox').contains(document.activeElement))){e.preventDefault();a.focus();}});
 function speakStop(){try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}}
 // E5: narration as in the original game: speakClean reads formulas, units and symbols as words; speakChunks keeps each piece short
 function speakParts(t){const V=window.SQC_SPEECH;return V?V.speakChunks(V.speakClean(t)):[String(t)];}
@@ -72,7 +81,7 @@ function artHTML(L,s){const sl=artSlide(L,s);if(!sl)return null;const lp=artSetL
 
 function lxPages(L){const r=L.refresher,txt=typeof r==='string'?r:(r&&r.text)||'',ttl=(r&&typeof r==='object'&&r.title)||'Quick refresher';return (txt?[{refresher:true,cap:txt,title:ttl}]:[]).concat(L.slides);}  // Orbits 1-3 and 5-8 store the refresher as text, Orbit 4 as {title,text}
 function lxStatus(id){const r=SAVE.learn[id]||{},st=STN[id];return `<div class="lxpips">${st?`<span class="pip ${r.act?'on':''}">🧪 ${r.act?'Tried it':'Try it in the world'}</span>`:''}<span class="pip ${r.read?'on':''}">📖 ${r.read?'Read':'Not read yet'}</span><span class="pip ${learnClear(id)?'gold':''}">${r.s==='tested'?'⚡ Tested out':r.s==='learned'?'✓ Cleared':r.s==='needs'?'↻ Try the check again':'✓ Not cleared yet'}</span></div>`;}
-function lxRender(){if(!LX)return;const L=LES[LX.id],st=STN[LX.id],box=$('#lxBox');let h=`<button class="x" aria-label="Close" data-lx="close">✕</button>`;
+function lxRender(){if(!LX)return;if(!LXFOCUS.on){LXFOCUS.on=true;LXFOCUS.opener=document.activeElement;}const L=LES[LX.id],st=STN[LX.id],box=$('#lxBox');let h=`<button class="x" aria-label="Close" data-lx="close">✕</button>`;
  const eb=`<div class="eyebrow" style="color:${ORB_COL[L.o]}">Orbit ${L.o} · Lesson ${L.n}${st?' · 📍 '+esc(st.place):''}</div>`;
  if(LX.view==='atlas')h+=journalTabs('atlas')+lxAtlas();
  else if(LX.view==='egg')h+=eggPanel(LX.egg);
@@ -122,7 +131,7 @@ function lxRender(){if(!LX)return;const L=LES[LX.id],st=STN[LX.id],box=$('#lxBox
   if(!D.pass)h+=`<ul>${D.miss.map(m=>`<li>${esc(m.q)} <i>${esc(m.ex||'')}</i>${m.n?` <button class="act alt sm" data-lx="review" data-n="${m.n}">Review this (slide ${m.n})</button>`:''}</li>`).join('')}</ul>`;
   h+=lxLimits(L)+`<div class="lxbtns">${D.pass?'':`<button class="act" data-lx="${D.mode==='test'?'test':'check'}">${D.mode==='test'?'Try the test-out again':'Try the checks again'}</button><button class="act alt" data-lx="read">Watch again</button>`}<button class="act alt" data-lx="home">Lesson home</button><button class="act alt" data-lx="close">Keep exploring</button></div>`;}
  else if(LX.view==='about'){h+=eb+`<h2 id="lxT">${esc(L.title)}: sources and limits</h2>`+lxLimits(L)+`<button class="act alt" data-lx="home">Lesson home</button>`;}
- box.innerHTML=h;box.scrollTop=0;if(LX&&LX.view==='read'&&LX.art&&LX.art.probe&&ART)ART.lpProbeMount();if(!(LX&&LX.view==='read'))artStop();const f=box.querySelector('.lxfb .act:last-child')||box.querySelector('[data-lx=next],[data-lx=read],[data-lx=exam],[data-lx=equip]');if(f&&!TOUCH)f.focus({preventScroll:true});}
+ box.innerHTML=h;box.scrollTop=0;if(LX&&LX.view==='read'&&LX.art&&LX.art.probe&&ART)ART.lpProbeMount();if(!(LX&&LX.view==='read'))artStop();const f=box.querySelector('.lxfb .act:last-child')||box.querySelector('[data-lx=next],[data-lx=read],[data-lx=exam],[data-lx=equip]');if(f&&!TOUCH)f.focus({preventScroll:true});else{const hd=box.querySelector('#lxT');if(hd){hd.setAttribute('tabindex','-1');hd.focus({preventScroll:true});}}}
 function lxLimits(L){return `<h3>Assumptions and limits</h3><ul>${(L.limits||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul><h3>Sources</h3><ul class="lxsrc">${(L.sources||[]).map(s=>`<li>${s.u?`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a>`:esc(s.t)}${s.tag?` <span class="proto">[${esc(s.tag)}]</span>`:''}${s.note?` <i>${esc(s.note)}</i>`:''}</li>`).join('')}</ul>`;}
 function lxAtlas(){const lessons=CUR.lessons;let h=`<h2 id="lxT">📘 Learning Atlas</h2><p class="model">All ${lessons.length} lessons of the original curriculum. Read any of them, try the quick check or test out. ${CUR.stations.length} also have a station in the 3D world (📍); more places are coming.</p>`;
  for(let o=1;o<=8;o++){const ls=lessons.filter(l=>l.o===o),done=ls.filter(l=>learnClear(l.id)).length;
@@ -170,6 +179,9 @@ $('#lx').addEventListener('click',e=>{if(!LX)return;const ab=e.target.closest('.
  else if(a==='devreport'){LX.set=Object.assign(LX.set||{},{rep:deviceReport()});}
  else if(a==='copyrep'){const c=(LX.set||{}).rep;if(c&&navigator.clipboard)navigator.clipboard.writeText(c).then(()=>toast('Report copied. Paste it into a message.',4000),()=>toast('Select the report and copy it by hand.',4000));return;}
  else if(a==='copycode'){const c=(LX.set||{}).code;if(c&&navigator.clipboard)navigator.clipboard.writeText(c).then(()=>{SAVE.bk=Date.now();persist();toast('Save Code copied. Paste it somewhere safe.',4000);if(LX&&LX.view==='settings')lxRender();},()=>toast('Select the code and copy it by hand.',4000));return;}
+ else if(a==='savefile'){const c=(LX.set||{}).code;if(!c)return;try{const u=URL.createObjectURL(new Blob([c+'\n'],{type:'text/plain'})),ln=document.createElement('a');
+  ln.href=u;ln.download='squish-cosmos-backup-'+today()+'.txt';document.body.appendChild(ln);ln.click();ln.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+  SAVE.bk=Date.now();persist();toast('Backup file saved. To restore, open it, copy the code and paste it below.',5000);if(LX&&LX.view==='settings')lxRender();}catch(e){toast('This browser would not save a file. Use Copy instead.',4000);}return;}
  else if(a==='chkcode'){const t=$('#pasteCode').value,r=readSaveCode(t);LX.set=Object.assign(LX.set||{},{paste:t,err:r.err||null,sum:r.sum||null,obj:r.o||null});}
  else if(a==='restore'){const o=(LX.set||{}).obj;if(o)restoreSave(o);return;}
  else if(a==='undorestore'){undoRestore();return;}
@@ -178,14 +190,15 @@ $('#lx').addEventListener('click',e=>{if(!LX)return;const ab=e.target.closest('.
  else if(a==='equip'){const mine=SAVE.pets.filter(p=>p.id===b.dataset.id);if(mine.length){SAVE.active=mine[mine.length-1].u;persist();petsRefresh();toast(`${CRE[b.dataset.id].name} is following you now!`,4000);}LX.view='book';LX.sel=b.dataset.id;}
  else if(a==='unequip'){SAVE.active=null;persist();petsRefresh();LX.view='book';}
  else if(a==='ans'){const Q=LX.q;if(Q.pick!=null||performance.now()-Q.shownAt<400)return;Q.pick=+b.dataset.i;const q=Q.qs[Q.i],ok=Q.opts[Q.pick]===q.a;Q.res[Q.i]=ok;
-  if(Q.mode==='check'){SAVE.xq[q.id]={ok,at:Date.now()};persist();}if(Q.mode==='boss'){bossAnswer(ok);questionAnswered(LX.boss,q,ok);}if(Q.mode==='mission')questionAnswered(LX.m,q,ok,Q.hint!=null);(ok?SFX.coin:SFX.fizzle)();}
+  if(Q.mode==='check'){SAVE.xq[q.id]={ok,at:Date.now()};persist();}if(Q.mode==='exam'&&SAVE.pendEgg){SAVE.pendEgg.n=Q.res.filter(x=>x!=null).length;SAVE.pendEgg.ok=Q.res.filter(Boolean).length;persist();}if(Q.mode==='boss'){bossAnswer(ok);questionAnswered(LX.boss,q,ok);}if(Q.mode==='mission')questionAnswered(LX.m,q,ok,Q.hint!=null);(ok?SFX.coin:SFX.fizzle)();}
  else if(a==='hint'){const Q=LX.q;if(Q.mode!=='mission'||Q.pick!=null||Q.hint!=null||Q.opts.length<3)return;const q=Q.qs[Q.i],wr=shuf(Q.opts.map((o,k)=>o===q.a?-1:k).filter(k=>k>=0));Q.hint=wr.slice(0,Math.min(2,wr.length-1));SFX.lever();}
  else if(a==='qnext'){const Q=LX.q;if(Q.pick==null)return;if(Q.mode==='boss'&&(LX.boss.hp<=0||LX.boss.sh<=0))return finishBossBattle();if(Q.mode==='mission'&&Q.i===Q.qs.length-1)return finishMission();if(Q.mode==='boss'&&Q.i===Q.qs.length-1){Q.qs=shuf(Q.qs.slice());Q.i=-1;}if(Q.mode!=='boss'&&Q.mode!=='mission'&&Q.i===Q.qs.length-1)return Q.mode==='exam'?finishExam():lxFinish();Q.i++;Q.pick=null;Q.hint=null;Q.opts=shuf([Q.qs[Q.i].a,...Q.qs[Q.i].w]);Q.shownAt=performance.now();}
  lxRender();});
 
 /* ---------- WORLDv6 D1: the original eggs, Egg Exam, hatching, Pet Book and pets (data from legacy.js) ----------
    Odds, rarity tiers, shiny odds, egg prices and creatures are the original game's own values. A better exam score only
-   improves the odds; it never takes anything away. An exam left part-way is refunded the next time the world opens. */
+   improves the odds; it never takes anything away. An exam left before its first answer is refunded; after that, leaving it hatches the egg
+   with the score so far (GREV P-13). */
 function rollHatch(egg,score){const row=LEG.odds[Math.max(0,Math.min(5,score))];let r=Math.random()*100,rar=LEG.tiers[0];
  for(let i=0;i<LEG.tiers.length;i++){if((r-=row[i])<0){rar=LEG.tiers[i];break;}}
  const pool=rar==='cosmic'?LEG.creatures.filter(c=>c.egg==='any'):LEG.creatures.filter(c=>c.egg===egg&&c.rar===rar);const c=pool[Math.floor(Math.random()*pool.length)];
@@ -196,17 +209,21 @@ function startExam(egg){const E=LEG.eggs[egg];if(!E||SAVE.pendEgg)return false;i
  SAVE.pendEgg={egg,free};persist();const qs=examQs(E.orbit);
  LX={id:CUR.lessons.find(l=>l.o===E.orbit).id,view:'exam',i:0,egg,q:{mode:'exam',qs,i:0,res:[],pick:null,opts:shuf([qs[0].a,...qs[0].w]),shownAt:performance.now(),aid:'egg:'+egg+':'+Date.now().toString(36)}};
  hideCard();$('#lx').classList.add('on');lxRender();return true;}
+function hatchEgg(egg,score){const res=rollHatch(egg,score);const r=SAVE.cr[res.c.id]||{n:0,s:0};r.n++;if(res.shiny)r.s++;SAVE.cr[res.c.id]=r;
+ const pet={u:SAVE.nu++,id:res.c.id,sh:res.shiny?1:0,at:Date.now(),age:0,xp:0,nova:0,needs:[]};SAVE.pets.push(pet);if(SAVE.active==null)SAVE.active=pet.u;delete SAVE.pendEgg;persist();petsRefresh();return {res,pet};}
 function finishExam(){const Q=LX.q;if(!Q||Q.finished)return;Q.finished=true;const score=Q.res.filter(Boolean).length,egg=LX.egg;
- const res=rollHatch(egg,score);const r=SAVE.cr[res.c.id]||{n:0,s:0};r.n++;if(res.shiny)r.s++;SAVE.cr[res.c.id]=r;
- const pet={u:SAVE.nu++,id:res.c.id,sh:res.shiny?1:0,at:Date.now(),age:0,xp:0,nova:0,needs:[]};SAVE.pets.push(pet);if(SAVE.active==null)SAVE.active=pet.u;delete SAVE.pendEgg;persist();petsRefresh();
+ const {res,pet}=hatchEgg(egg,score);
  LX.view='reveal';LX.hatch={res,score,pet,taps:0};lxRender();}
-function refundEgg(){const pe=SAVE.pendEgg;if(!pe)return;const E=LEG.eggs[pe.egg];if(E){if(pe.free)SAVE.free[pe.egg]=(SAVE.free[pe.egg]||0)+1;else SAVE.dust+=E.cost;}delete SAVE.pendEgg;persist();
+function refundEgg(){const pe=SAVE.pendEgg;if(!pe)return;
+ /* GREV P-13: an exam left part-way after at least one answer (tab closed or reloaded) hatches with the score so far */
+ if(pe.n>0&&LEG.eggs[pe.egg]){const sc=Math.min(pe.ok||0,pe.n),{res}=hatchEgg(pe.egg,sc);
+  setTimeout(()=>toast(`Your ${LEG.eggs[pe.egg].name} exam was left part-way, so it hatched with your score so far (${sc} right): ${CRE[res.c.id]?CRE[res.c.id].name:'a new pet'} joined your pets!`,6500),1200);return;}const E=LEG.eggs[pe.egg];if(E){if(pe.free)SAVE.free[pe.egg]=(SAVE.free[pe.egg]||0)+1;else SAVE.dust+=E.cost;}delete SAVE.pendEgg;persist();
  setTimeout(()=>toast(`Your ${E?E.name:'egg'} exam was left part-way, so the egg was refunded.`,5600),1200);}
 const rarCol=k=>(LEG.rar[k]||{}).col||'#ffffff',rarLbl=k=>(LEG.rar[k]||{}).label||k;
 function eggPanel(egg){const E=LEG.eggs[egg],free=(SAVE.free[egg]||0)>0,row5=LEG.odds[5],row0=LEG.odds[0];
  const owned=LEG.creatures.filter(c=>c.egg===egg),have=owned.filter(c=>(SAVE.cr[c.id]||{}).n).length;
  return `<div class="eyebrow" style="color:${E.c[0]}">Orbit ${E.orbit} egg · ${have}/${owned.length} found</div><h2 id="lxT">${esc(E.name)}</h2><div class="eggart">${E.svg}</div>
- <p>${free?'<b>This one is free!</b> ':''}Hatch it by taking its <b>Egg Exam</b>: 5 questions from Orbit ${E.orbit}. A better score gives better odds for a rare pet. Every score hatches a pet.</p>
+ <p>${free?'<b>This one is free!</b> ':''}Hatch it by taking its <b>Egg Exam</b>: 5 questions from Orbit ${E.orbit}. A better score gives better odds for a rare pet. Every score hatches a pet. Once you answer the first question, closing the exam hatches the egg with your score so far.</p>
  <table class="odds"><tr><th>Score</th>${LEG.tiers.map(t=>`<th style="color:${rarCol(t)}">${esc(rarLbl(t))}</th>`).join('')}</tr>${[0,3,5].map(s=>`<tr><td>${s}/5</td>${LEG.odds[s].map(p=>`<td>${p}%</td>`).join('')}</tr>`).join('')}</table>
  ${orbitOpen(E.orbit)?'':`<p class="try">Opens after you beat the Orbit ${E.orbit-1} boss (in the Orbit ${E.orbit-1} zone).</p>`}<div class="lxbtns"><button class="act" data-lx="exam" data-egg="${egg}" ${(!free&&SAVE.dust<E.cost)||!orbitOpen(E.orbit)?'disabled':''}>🥚 ${free?'Take the Egg Exam (free)':`Take the Egg Exam (${E.cost} ✦)`}</button><button class="act alt" data-lx="book">🐾 Pet Book</button></div>${!free&&SAVE.dust<E.cost?`<p class="model">You have ${SAVE.dust} ✦. Solve experiment-bench goals (+5 each) and clear lessons (+60) to earn more.</p>`:''}`;}
 function bookPanel(sel){let h=`<h2 id="lxT">🐾 Pet Book</h2><p class="model">${Object.keys(SAVE.cr).length} of ${LEG.creatures.length} creatures found. Tap one you own to see it, or make it your follower.</p>`;
@@ -308,7 +325,7 @@ function settingsPanel(){const S2=LX.set||{};let bak=false;try{bak=!!localStorag
  <div class="lxbtns">${[['','Off']].concat(Object.entries(LEG.music||{}).map(([k,t])=>[k,`${t.name} · ${t.by}`])).map(([k,n])=>`<button class="act ${(SAVE.music||'')===k?'':'alt'}" data-lx="music" data-k="${k}" aria-pressed="${(SAVE.music||'')===k}">${esc(n)}</button>`).join('')}</div>
  <h3>Vibration</h3><p class="model">A light tap when you squish a pet, solve a goal or hatch an egg (Android phones; on iPhone, iOS 18 or newer gives one light tap).</p><div class="lxbtns"><button class="act ${SAVE.hapOff?'alt':''}" data-lx="hap" aria-pressed="${!SAVE.hapOff}">📳 Vibration: ${SAVE.hapOff?'off':'on'}</button></div>
  <h3>Save Code</h3><p class="model"><b>Last backup:</b> ${SAVE.bk?bkAgo(SAVE.bk):'never'}. Your world progress lives in this browser. Make a Save Code to keep a copy or to move it to another browser (on iPhone, Safari and the Home Screen app keep separate progress).</p>
- <div class="lxbtns"><button class="act" data-lx="mkcode">Make a Save Code</button></div>${S2.code?`<textarea class="code" readonly aria-label="Your Save Code">${esc(S2.code)}</textarea><div class="lxbtns"><button class="act" data-lx="copycode">Copy</button></div>`:''}
+ <div class="lxbtns"><button class="act" data-lx="mkcode">Make a Save Code</button></div>${S2.code?`<textarea class="code" readonly aria-label="Your Save Code">${esc(S2.code)}</textarea><div class="lxbtns"><button class="act" data-lx="copycode">Copy</button><button class="act alt" data-lx="savefile">Save backup file</button></div>`:''}
  <p class="model">To restore, paste a Save Code here:</p><textarea class="code" id="pasteCode" aria-label="Paste a Save Code">${esc(S2.paste||'')}</textarea><div class="lxbtns"><button class="act alt" data-lx="chkcode">Check the code</button></div>
  ${S2.err?`<p class="no">${esc(S2.err)}</p>`:''}${S2.sum?`<p>This code holds: <b>${esc(S2.sum)}</b>. Restoring replaces the progress in this browser; your current progress is kept as a backup.</p><div class="lxbtns"><button class="act" data-lx="restore">Yes, restore it</button></div>`:''}
  ${bak?'<div class="lxbtns"><button class="act alt" data-lx="undorestore">Undo the last restore</button></div>':''}
@@ -389,7 +406,7 @@ function heart(p){if(!HEART0){const s0=label('♥',{bg:'rgba(255,127,191,.95)',b
 /* (from 07-home.js) */
 function heartGone(h){if(h.h.parent)h.h.parent.remove(h.h);h.h.material.dispose();}
 /* (from 07-home.js) */
-function goWorld(name){if(busy||!(WORLDS[name]||ZONE_NAMES.includes(name)||name==='home'))return;busy=true;SFX.door();
+function goWorld(name){if(busy||!(WORLDS[name]||ZONE_NAMES.includes(name)||name==='home'))return;busy=true;SFX.door();obsHide();
  if(WORLDS[name])return fadeSwitch(name);$('#fade').classList.add('on');setTimeout(()=>{ensureWorld(name);fadeSwitch(name);},40); /* first visit: build behind the fade */}
 /* (from 07-home.js) */
 function fadeSwitch(name,after){const to=WORLDS[name];if(cardBench)benchCardShow(null);if(HELD)releaseHeld(true);useBuf=0;usePressed=false; /* a Use press never carries over to the next place */$('#fade').classList.add('on');
@@ -403,7 +420,7 @@ function fadeSwitch(name,after){const to=WORLDS[name];if(cardBench)benchCardShow
   storyEnter(name);
   if(name==='moon'&&!visited.moon){visited.moon=1;setTimeout(()=>toast('Moon Base! Everything feels lighter here. Try a big jump.',5500),300);}},230);}
 /* (from 07-home.js) */
-function travel(name){if(busy||!WORLDS[name]||!W.rocket)return;rideOff();if(HELD)releaseHeld(true);busy=true;useBuf=0;usePressed=false;const R=W.rocket;
+function travel(name){if(busy||!WORLDS[name]||!W.rocket)return;rideOff();if(HELD)releaseHeld(true);busy=true;useBuf=0;obsHide();usePressed=false;const R=W.rocket;
  cap.g.visible=cap.shadow.visible=false;pets.forEach(p=>{p.o.g.visible=p.o.shadow.visible=false;p.hearts.forEach(heartGone);p.hearts=[];});
  hideCard();SFX.launch();launch={R,t:0,y0:R.position.y,to:name,switched:false};}
 /* (from 07-home.js) */

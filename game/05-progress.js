@@ -35,7 +35,7 @@ function bossIntroPanel(){const o=LX.o,Bd=LEG.bosses[o],p=orbitProgress(o),open=
 function startBossBattle(o){const qs=shuf(CUR.bank.filter(q=>q.id.split('-')[0]===String(o)).slice());LX.view='boss';LX.o=o;LX.boss={hp:7+o,max:7+o,sh:4,maxSh:4,hq:0,hBonus:0,streak:0,best:0,correct:0,learnedNow:0,msg:'',paid:false};
  LX.q={mode:'boss',qs,i:0,res:[],pick:null,opts:shuf([qs[0].a,...qs[0].w]),shownAt:performance.now()};lxRender();}
 function bossAnswer(ok){const Bt=LX.boss;if(ok){Bt.hp--;const st=BOSS3D[LX.o];if(st)st.hit=1;}else Bt.sh--;}
-function finishBossBattle(){const o=LX.o,Bt=LX.boss,Bd=LEG.bosses[o],win=Bt.hp<=0,first=win&&!SAVE.beaten.includes(o),res={win,first,rewards:[]};LX.m=Bt;const hb=bankMission(true);if(hb)res.rewards.push(`⚛ +${hb} Hydrogen`);if(win&&!first){SAVE.dust+=150;$('#dust').textContent=SAVE.dust;persist();res.rewards.push('+150 ✦ rematch bonus');}
+function finishBossBattle(){const o=LX.o,Bt=LX.boss,Bd=LEG.bosses[o],win=Bt.hp<=0,first=win&&!SAVE.beaten.includes(o),res={win,first,rewards:[]};LX.m=Bt;const hb=bankMission(true);if(hb)res.rewards.push(`⚛ +${hb} Hydrogen`);if(win&&!first){const d=today(),rm=SAVE.rematch||(SAVE.rematch={});if(rm[o]!==d){rm[o]=d;SAVE.dust+=150;$('#dust').textContent=SAVE.dust;res.rewards.push('+150 ✦ rematch bonus (once a day for each boss)');}persist();}
  if(first){buzz('win');SAVE.beaten.push(o);SAVE.dust+=300;res.rewards.push('+300 ✦ victory bonus');const nx=EGG_KEYS.find(k=>LEG.eggs[k].orbit===o+1);
   if(nx){SAVE.free[nx]=(SAVE.free[nx]||0)+1;res.rewards.push(`Orbit ${o+1} is open, and you got a free ${LEG.eggs[nx].name}!`);}
   else{SAVE.free.phd=(SAVE.free.phd||0)+2;res.rewards.push('2 free PhD Eggs!');}
@@ -161,8 +161,8 @@ function buildFusionCore(W,x,z){FC.W=W;FC.x=x;FC.z=z;const g=new T.Group();g.pos
  FC.core=g;FC.glowS=glow(0xffd76a,2.4,.15);FC.glowS.position.set(0,1.9,0);g.add(FC.glowS);
  FC.orbs=Array.from({length:12},()=>{const m=mesh(new T.SphereGeometry(.13,10,8),TM({color:0xffffff,emissive:0xffffff,emissiveIntensity:.3}),0,1.9,0,g);m.visible=false;return m;});
  const hd=label('⚛ Fusion Core',{h:.5,border:'#ffd76a'});hd.position.set(0,4.2,0);g.add(hd);
- const ctl=[['Element',()=>`Element to load: ${ELS[FC.sel].name} (${ELS[FC.sel].k}) · you have ${SAVE.el[ELS[FC.sel].k]||0} (USE to change)`,()=>{FC.sel=(FC.sel+1)%ELS.length;SFX.lever();}],
-  ['Load',()=>`Load 1 ${ELS[FC.sel].name} into the chamber (have ${SAVE.el[ELS[FC.sel].k]||0})`,()=>fcLoad()],
+ const ctl=[['Element',()=>`Element to load: ${ELS[FC.sel].name} (${ELS[FC.sel].k}) · you have ${fcHave(ELS[FC.sel].k)} (USE to change)`,()=>{FC.sel=(FC.sel+1)%ELS.length;SFX.lever();}],
+  ['Load',()=>`Load 1 ${ELS[FC.sel].name} into the chamber (have ${fcHave(ELS[FC.sel].k)})`,()=>fcLoad()],
   ['Empty',()=>`Empty the chamber (${fcCount()} inside go back to you)`,()=>fcEmpty(true)],
   ['FUSE',()=>`FUSE! (chamber: ${fcText()||'empty'})`,()=>fcFuse()]];
  ctl.forEach(([n,lab,act],i)=>{const ox=(i-1.5)*1.3;mesh(new T.CylinderGeometry(.12,.18,1.35,10),mat(0x2a1f66),ox,.68,2.75,g);
@@ -172,14 +172,19 @@ function buildFusionCore(W,x,z){FC.W=W;FC.x=x;FC.z=z;const g=new T.Group();g.pos
  W.anim.push(t=>{let k=0;for(const [el,n] of Object.entries(FC.chamber))for(let j=0;j<n&&k<12;j++,k++){const o=FC.orbs[k],a=t*(1.5+k*.1)+k*2.1,r=.25+.45*((k*.37)%1);o.visible=true;o.position.set(Math.cos(a)*r,1.9+Math.sin(a*1.3)*.3,Math.sin(a)*r);}
   for(;k<12;k++)FC.orbs[k].visible=false;if(FC.flash>0){FC.flash-=.016;FC.glowS.material.opacity=.15+FC.flash*1.2;FC.glowS.scale.setScalar(2.4+FC.flash*6);}else{FC.glowS.material.opacity=.15;FC.glowS.scale.setScalar(2.4);}});}
 const fcCount=()=>Object.values(FC.chamber).reduce((a,b)=>a+b,0);
+/* GREV P-05: nuclei in the chamber are only set aside, not spent: SAVE.el keeps them until FUSE succeeds, so closing the
+   tab, reloading or switching player never loses them. fcHave is what is left to load. */
+const fcHave=k=>Math.max(0,(SAVE.el[k]||0)-(FC.chamber[k]||0));
 const fcText=()=>Object.entries(FC.chamber).filter(([k,n])=>n).map(([k,n])=>`${n} ${ELK[k].name}`).join(' + ');
 function fcPaint(){if(!FC.orbs)return;let k=0;for(const [el,n] of Object.entries(FC.chamber)){const c=new T.Color(ELK[el].body[0]);for(let j=0;j<n&&k<12;j++,k++){FC.orbs[k].material=FC.orbs[k].material.clone();FC.orbs[k].material.color.copy(c);FC.orbs[k].material.emissive.copy(c);}}}
-function fcLoad(){const e=ELS[FC.sel];if((SAVE.el[e.k]||0)<1){toast(`You have no ${e.name}. ${e.k==='H'?'Fly a mission at any Mission Control to earn Hydrogen.':'Fuse lighter elements to make it.'}`,5200);SFX.fizzle();return;}
- if(fcCount()>=12){toast('The chamber is full.',3000);return;}SAVE.el[e.k]--;FC.chamber[e.k]=(FC.chamber[e.k]||0)+1;persist();fcPaint();SFX.gas();}
-function fcEmpty(say){let n=0;for(const [k,c] of Object.entries(FC.chamber)){SAVE.el[k]=(SAVE.el[k]||0)+c;n+=c;}FC.chamber={};persist();fcPaint();if(say&&n)toast(`${n} nuclei went back to your elements.`,3000);}
+function fcLoad(){const e=ELS[FC.sel];if(fcHave(e.k)<1){toast(`You have no ${e.name}. ${e.k==='H'?'Fly a mission at any Mission Control to earn Hydrogen.':'Fuse lighter elements to make it.'}`,5200);SFX.fizzle();return;}
+ if(fcCount()>=12){toast('The chamber is full.',3000);return;}FC.chamber[e.k]=(FC.chamber[e.k]||0)+1;fcPaint();SFX.gas();}
+function fcEmpty(say){const n=fcCount();FC.chamber={};fcPaint();if(say&&n)toast(`${n} nuclei went back to your elements.`,3000);}
 function fcFuse(){const ch=Object.fromEntries(Object.entries(FC.chamber).filter(([k,n])=>n));const key=o=>Object.entries(o).sort().map(([k,n])=>k+n).join(',');
  const ri=RECIPES.findIndex(r=>key(r.from)===key(ch));
  if(ri<0){const n=fcCount();fcEmpty(false);SFX.fizzle();toast(n?`Nothing fused, so everything went back to you. ${fcHint(ch)}`:'Load some nuclei first: pick an element, then Load.',6500);return false;}
+ if(Object.entries(ch).some(([k,n])=>(SAVE.el[k]||0)<n)){fcEmpty(false);SFX.fizzle();toast('Your elements changed, so the chamber was emptied. Load it again.',5000);return false;}
+ for(const [k,n] of Object.entries(ch))SAVE.el[k]=(SAVE.el[k]||0)-n;
  const r=RECIPES[ri],isNew=!SAVE.elSeen[r.to],first=!SAVE.recipes.includes(ri);FC.chamber={};fcPaint();SAVE.el[r.to]=(SAVE.el[r.to]||0)+1;SAVE.elSeen[r.to]=1;if(first)SAVE.recipes.push(ri);SAVE.stats.fusions=(SAVE.stats.fusions||0)+1;persist();
  FC.flash=1;SFX.ignite();if(r.to==='NS'||r.to==='Au')SFX.hatch();LX={id:CUR.lessons.find(l=>l.id==='o2-shine').id,view:'fused',i:0,fused:{ri,isNew,first}};hideCard();$('#lx').classList.add('on');lxRender();return true;}
 function fcHint(ch){const ks=Object.keys(ch);if(ks.length===1){const k=ks[0],r=RECIPES.find(x=>Object.keys(x.from).length===1&&x.from[k]);if(r)return `Stars fuse ${ELK[k].name} in exact groups: try a different number.`;const r2=RECIPES.find(x=>x.from[k]);return r2?`${ELK[k].name} needs a partner nucleus.`:`${ELK[k].name} doesn't fuse into anything here.`;}
