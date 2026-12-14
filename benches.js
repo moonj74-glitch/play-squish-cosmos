@@ -136,7 +136,7 @@ window.SQC_BENCHES = function (K) {
       R.core.visible = m < 2; R.core.scale.setScalar(m === 0 ? 1.2 : .6); R.hole.visible = R.disk.visible = m === 2; R.beams.visible = m === 1 && spin;
       if (m === 0) return ['1 Sun: no supernova. It swells, puffs off a planetary nebula and leaves a white dwarf.', 'Only stars much more massive than the Sun explode.'];
       if (m === 1) return ['15 Suns: the core collapses and the star explodes as a supernova!', spin ? 'The core is a neutron star spinning fast: its beams sweep space. That is a pulsar.' : 'The core is a neutron star: a teaspoon would weigh about a billion tons.'];
-      return ['40 Suns: supernova, and the core is so heavy it collapses into a black hole.', 'Not even light escapes from inside its boundary, the event horizon.'];
+      return ['40 Suns: supernova, and a core this heavy usually collapses into a black hole.', 'Not even light escapes from inside its boundary, the event horizon.'];
     },
     anim(R, t, Bn) { R.beams.rotation.z = .5; R.beams.rotation.y = t * 6; R.shell.scale.setScalar(Bn.st[0] ? 1 + .25 * ((t * .6) % 1) : 1); R.shell.material.opacity = Bn.st[0] ? .35 * (1 - ((t * .6) % 1)) : .25; R.disk.rotation.z = t; },
     goals: [
