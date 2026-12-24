@@ -1,5 +1,5 @@
 'use strict';
-/* Squish Cosmos 3D world, part 6 of 9: the worlds and player at start-up, the lessons, eggs and Pet Book, settings and Save Codes.
+/* Squish Cosmos 3D world, part 6 of 10: the worlds and player at start-up, the lessons, eggs and Pet Book, settings and Save Codes.
    The parts load in order (see index.html) and share one set of names, so a name is never declared twice. */
 /* ---------- player, pets, worlds ---------- */
 const WORLDS={outdoor:buildOutdoor(),nursery:buildNursery(),moon:buildMoon(),solar:buildSolarWalk()};
@@ -35,8 +35,21 @@ function postRefresh(){for(const p of POSTS){const r=SAVE.learn[p.s.lesson]||{};
 function stepPosts(t){for(const p of POSTS)if(p.W===W){p.gem.rotation.y=t*1.2;p.gem.position.y=1.78+Math.sin(t*2)*.05;}}
 /* the lesson panel: home, read (slides), check (3 transfer checks), test (2 mission questions), done, about, atlas */
 let LX=null;const lxOn=()=>!!LX;
-function lxOpen(id,view){if(!LES[id])return;if(cardBench)benchCardShow(null);hideCard();speakStop();LX={id,view:view||'home',i:0,atlasO:LES[id].o};$('#lx').classList.add('on');lxRender();}
-function lxClose(){speakStop();artStop();if(LX&&LX.view==='exam'&&SAVE.pendEgg)refundEgg();if(LX&&(LX.view==='mission'||LX.view==='boss')){if(LX.view==='boss')LX.m=LX.boss;const h=bankMission();if(h)toast(`+${h} Hydrogen from this round was saved.`,4000);}LX=null;$("#lx").classList.remove("on");usePressed=false;useBuf=0;P.jbuf=0;postRefresh();}
+/* REPAIR4 (Dec 6): an Egg Exam in progress can't be replaced by another panel (🐾, 📘, ⚙ or the B/L keys); finish it or press ✕ (the egg is refunded).
+   Any other open panel is closed the normal way first, so a mission's Hydrogen is still banked. */
+function examBusy(){return !!(LX&&LX.view==='exam'&&SAVE.pendEgg);}
+function examBlock(){if(!examBusy())return false;toast(LX.q&&LX.q.res.length?'Finish your Egg Exam first, or press ✕ to stop now and hatch the egg with your score so far.':'Finish your Egg Exam first, or press ✕ to stop it and get your egg back.',4600);return true;}
+function lxOpen(id,view){if(!LES[id])return;if(examBlock())return;if(LX)lxClose();if(cardBench)benchCardShow(null);hideCard();speakStop();LX={id,view:view||'home',i:0,atlasO:LES[id].o};$('#lx').classList.add('on');lxRender();}
+function lxClose(){speakStop();artStop();
+ /* GREV P-13: an Egg Exam closed after its first answer counts as finished with the score so far (the egg hatches);
+    closed before any answer, the egg is refunded as before */
+ if(LX&&LX.view==='exam'&&SAVE.pendEgg){if(LX.q&&LX.q.res.length){finishExam();return;}refundEgg();}if(LX&&(LX.view==='mission'||LX.view==='boss')){if(LX.view==='boss')LX.m=LX.boss;const h=bankMission();if(h)toast(`+${h} Hydrogen from this round was saved.`,4000);}LX=null;$("#lx").classList.remove("on");usePressed=false;useBuf=0;P.jbuf=0;postRefresh();
+ // GREV P-18: focus goes back to whatever opened the panel
+ const op=LXFOCUS.opener;LXFOCUS.on=false;LXFOCUS.opener=null;try{if(op&&op.isConnected&&op!==document.body&&op.focus)op.focus({preventScroll:true});}catch(e){}}
+/* GREV P-18: the lesson panel keeps keyboard focus inside itself (Tab wraps) and remembers what opened it */
+const LXFOCUS={on:false,opener:null};
+$('#lx').addEventListener('keydown',e=>{if(e.key!=='Tab'||!LX)return;const f=[...$('#lxBox').querySelectorAll('button:not([disabled]),[href],input:not([disabled]),textarea,select,summary,[tabindex]:not([tabindex="-1"])')].filter(x=>x.offsetParent!==null);
+ if(!f.length)return;const a=f[0],z=f[f.length-1];if(e.shiftKey&&(document.activeElement===a||!$('#lxBox').contains(document.activeElement))){e.preventDefault();z.focus();}else if(!e.shiftKey&&(document.activeElement===z||!$('#lxBox').contains(document.activeElement))){e.preventDefault();a.focus();}});
 function speakStop(){try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}}
 // E5: narration as in the original game: speakClean reads formulas, units and symbols as words; speakChunks keeps each piece short
 function speakParts(t){const V=window.SQC_SPEECH;return V?V.speakChunks(V.speakClean(t)):[String(t)];}
@@ -72,7 +85,7 @@ function artHTML(L,s){const sl=artSlide(L,s);if(!sl)return null;const lp=artSetL
 
 function lxPages(L){const r=L.refresher,txt=typeof r==='string'?r:(r&&r.text)||'',ttl=(r&&typeof r==='object'&&r.title)||'Quick refresher';return (txt?[{refresher:true,cap:txt,title:ttl}]:[]).concat(L.slides);}  // Orbits 1-3 and 5-8 store the refresher as text, Orbit 4 as {title,text}
 function lxStatus(id){const r=SAVE.learn[id]||{},st=STN[id];return `<div class="lxpips">${st?`<span class="pip ${r.act?'on':''}">🧪 ${r.act?'Tried it':'Try it in the world'}</span>`:''}<span class="pip ${r.read?'on':''}">📖 ${r.read?'Read':'Not read yet'}</span><span class="pip ${learnClear(id)?'gold':''}">${r.s==='tested'?'⚡ Tested out':r.s==='learned'?'✓ Cleared':r.s==='needs'?'↻ Try the check again':'✓ Not cleared yet'}</span></div>`;}
-function lxRender(){if(!LX)return;const L=LES[LX.id],st=STN[LX.id],box=$('#lxBox');let h=`<button class="x" aria-label="Close" data-lx="close">✕</button>`;
+function lxRender(){if(!LX)return;if(!LXFOCUS.on){LXFOCUS.on=true;LXFOCUS.opener=document.activeElement;}const L=LES[LX.id],st=STN[LX.id],box=$('#lxBox');let h=`<button class="x" aria-label="Close" data-lx="close">✕</button>`;
  const eb=`<div class="eyebrow" style="color:${ORB_COL[L.o]}">Orbit ${L.o} · Lesson ${L.n}${st?' · 📍 '+esc(st.place):''}</div>`;
  if(LX.view==='atlas')h+=journalTabs('atlas')+lxAtlas();
  else if(LX.view==='egg')h+=eggPanel(LX.egg);
@@ -122,7 +135,7 @@ function lxRender(){if(!LX)return;const L=LES[LX.id],st=STN[LX.id],box=$('#lxBox
   if(!D.pass)h+=`<ul>${D.miss.map(m=>`<li>${esc(m.q)} <i>${esc(m.ex||'')}</i>${m.n?` <button class="act alt sm" data-lx="review" data-n="${m.n}">Review this (slide ${m.n})</button>`:''}</li>`).join('')}</ul>`;
   h+=lxLimits(L)+`<div class="lxbtns">${D.pass?'':`<button class="act" data-lx="${D.mode==='test'?'test':'check'}">${D.mode==='test'?'Try the test-out again':'Try the checks again'}</button><button class="act alt" data-lx="read">Watch again</button>`}<button class="act alt" data-lx="home">Lesson home</button><button class="act alt" data-lx="close">Keep exploring</button></div>`;}
  else if(LX.view==='about'){h+=eb+`<h2 id="lxT">${esc(L.title)}: sources and limits</h2>`+lxLimits(L)+`<button class="act alt" data-lx="home">Lesson home</button>`;}
- box.innerHTML=h;box.scrollTop=0;if(LX&&LX.view==='read'&&LX.art&&LX.art.probe&&ART)ART.lpProbeMount();if(!(LX&&LX.view==='read'))artStop();const f=box.querySelector('.lxfb .act:last-child')||box.querySelector('[data-lx=next],[data-lx=read],[data-lx=exam],[data-lx=equip]');if(f&&!TOUCH)f.focus({preventScroll:true});}
+ box.innerHTML=h;box.scrollTop=0;if(LX&&LX.view==='read'&&LX.art&&LX.art.probe&&ART)ART.lpProbeMount();if(!(LX&&LX.view==='read'))artStop();const f=box.querySelector('.lxfb .act:last-child')||box.querySelector('[data-lx=next],[data-lx=read],[data-lx=exam],[data-lx=equip]');if(f&&!TOUCH)f.focus({preventScroll:true});else{const hd=box.querySelector('#lxT');if(hd){hd.setAttribute('tabindex','-1');hd.focus({preventScroll:true});}}}
 function lxLimits(L){return `<h3>Assumptions and limits</h3><ul>${(L.limits||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul><h3>Sources</h3><ul class="lxsrc">${(L.sources||[]).map(s=>`<li>${s.u?`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a>`:esc(s.t)}${s.tag?` <span class="proto">[${esc(s.tag)}]</span>`:''}${s.note?` <i>${esc(s.note)}</i>`:''}</li>`).join('')}</ul>`;}
 function lxAtlas(){const lessons=CUR.lessons;let h=`<h2 id="lxT">📘 Learning Atlas</h2><p class="model">All ${lessons.length} lessons of the original curriculum. Read any of them, try the quick check or test out. ${CUR.stations.length} also have a station in the 3D world (📍); more places are coming.</p>`;
  for(let o=1;o<=8;o++){const ls=lessons.filter(l=>l.o===o),done=ls.filter(l=>learnClear(l.id)).length;
@@ -135,6 +148,11 @@ function lxFinish(){const Q=LX.q;if(!Q||Q.finished)return;Q.finished=true;if(SAV
  const good=Q.res.filter(Boolean).length,pass=Q.mode==='test'?good===Q.qs.length:good>=Math.min(2,Q.qs.length);
  const dust=learnAward(LX.id,Q.mode,pass),lumNew=pass&&lumUnlock(LES[LX.id].lum)?LES[LX.id].lum:null;SAVE.att.push(Q.aid);SAVE.att=SAVE.att.slice(-30);SAVE.dust+=dust;$('#dust').textContent=SAVE.dust;persist();if(pass)SFX.crystal();
  LX.done={mode:Q.mode,pass,good,n:Q.qs.length,dust,lumNew,miss:Q.qs.filter((q,k)=>!Q.res[k]).map(q=>({q:q.q,ex:q.ex,n:(q.teaches||[])[0]}))};LX.view='done';lxRender();}
+/* FROM2D: a chosen 2D backup file is read as text and checked like a pasted code */
+$('#lx').addEventListener('change',e=>{if(!LX||e.target.id!=='f2dFile')return;const f=e.target.files&&e.target.files[0];if(!f)return;if(f.size>3e6){from2dShow({err:'That file is too large to be a Squish Cosmos backup.'});lxRender();return;}
+ f.text().then(t=>{const r=readSaveCode(t);LX.set=Object.assign(LX.set||{},{paste:'',f2dPin:null,err:r.err||null,sum:r.sum||null,obj:r.clean||null,left:!!r.left,f2dLeft:r.from2d||null});lxRender();},()=>{from2dShow({err:'That file could not be read.'});lxRender();});});
+/* REPAIR2: whatever is typed or pasted in the Save Code box is kept when the panel redraws; changing it clears the old check */
+$('#lx').addEventListener('input',e=>{if(!LX||!e.target||e.target.id!=='pasteCode')return;const S2=LX.set=LX.set||{};S2.paste=e.target.value;if(S2.sum||S2.err||S2.obj){S2.sum=S2.err=S2.obj=S2.f2dLeft=null;S2.left=false;const st=$('#lxBox').scrollTop;lxRender();const ta=$('#pasteCode');if(ta){ta.focus();try{ta.setSelectionRange(ta.value.length,ta.value.length);}catch(_){}}$('#lxBox').scrollTop=st;}});
 $('#lx').addEventListener('click',e=>{if(!LX)return;const ab=e.target.closest('.lessonart [data-act]');if(ab&&ART&&!ab.disabled){const a=ab.dataset.act;
   if(ART.LABK.includes(a)){ART.labAct(a,ab.dataset);return;}if(['psetv','ppred','plaunch','preset'].includes(a)){ART.lpProbeAct(a,ab.dataset);return;}}
  const b=e.target.closest('[data-lx]');if(!b||b.disabled)return;const a=b.dataset.lx,L=LES[LX.id];
@@ -170,7 +188,12 @@ $('#lx').addEventListener('click',e=>{if(!LX)return;const ab=e.target.closest('.
  else if(a==='devreport'){LX.set=Object.assign(LX.set||{},{rep:deviceReport()});}
  else if(a==='copyrep'){const c=(LX.set||{}).rep;if(c&&navigator.clipboard)navigator.clipboard.writeText(c).then(()=>toast('Report copied. Paste it into a message.',4000),()=>toast('Select the report and copy it by hand.',4000));return;}
  else if(a==='copycode'){const c=(LX.set||{}).code;if(c&&navigator.clipboard)navigator.clipboard.writeText(c).then(()=>{SAVE.bk=Date.now();persist();toast('Save Code copied. Paste it somewhere safe.',4000);if(LX&&LX.view==='settings')lxRender();},()=>toast('Select the code and copy it by hand.',4000));return;}
- else if(a==='chkcode'){const t=$('#pasteCode').value,r=readSaveCode(t);LX.set=Object.assign(LX.set||{},{paste:t,err:r.err||null,sum:r.sum||null,obj:r.o||null});}
+ else if(a==='savefile'){const c=(LX.set||{}).code;if(!c)return;try{const u=URL.createObjectURL(new Blob([c+'\n'],{type:'text/plain'})),ln=document.createElement('a');
+  ln.href=u;ln.download='squish-cosmos-backup-'+today()+'.txt';document.body.appendChild(ln);ln.click();ln.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+  SAVE.bk=Date.now();persist();toast('Backup file saved. To restore, open it, copy the code and paste it below.',5000);if(LX&&LX.view==='settings')lxRender();}catch(e){toast('This browser would not save a file. Use Copy instead.',4000);}return;}
+ else if(a==='chkcode'){const t=$('#pasteCode').value,r=readSaveCode(t);LX.set=Object.assign(LX.set||{},{paste:t,err:r.err||null,sum:r.sum||null,obj:r.clean||null,left:!!r.left,f2dLeft:r.from2d||null,f2dPin:null});}
+ else if(a==='f2d'){from2dShow(from2dPick(b.dataset.id));}
+ else if(a==='f2dpin'){from2dShow(from2dPick(b.dataset.id,($('#f2dPin')||{}).value||''));}
  else if(a==='restore'){const o=(LX.set||{}).obj;if(o)restoreSave(o);return;}
  else if(a==='undorestore'){undoRestore();return;}
  else if(a==='book'){LX.view='book';LX.sel=null;}
@@ -178,14 +201,15 @@ $('#lx').addEventListener('click',e=>{if(!LX)return;const ab=e.target.closest('.
  else if(a==='equip'){const mine=SAVE.pets.filter(p=>p.id===b.dataset.id);if(mine.length){SAVE.active=mine[mine.length-1].u;persist();petsRefresh();toast(`${CRE[b.dataset.id].name} is following you now!`,4000);}LX.view='book';LX.sel=b.dataset.id;}
  else if(a==='unequip'){SAVE.active=null;persist();petsRefresh();LX.view='book';}
  else if(a==='ans'){const Q=LX.q;if(Q.pick!=null||performance.now()-Q.shownAt<400)return;Q.pick=+b.dataset.i;const q=Q.qs[Q.i],ok=Q.opts[Q.pick]===q.a;Q.res[Q.i]=ok;
-  if(Q.mode==='check'){SAVE.xq[q.id]={ok,at:Date.now()};persist();}if(Q.mode==='boss'){bossAnswer(ok);questionAnswered(LX.boss,q,ok);}if(Q.mode==='mission')questionAnswered(LX.m,q,ok,Q.hint!=null);(ok?SFX.coin:SFX.fizzle)();}
+  if(Q.mode==='check'){SAVE.xq[q.id]={ok,at:Date.now()};persist();}if(Q.mode==='exam'&&SAVE.pendEgg){SAVE.pendEgg.n=Q.res.filter(x=>x!=null).length;SAVE.pendEgg.ok=Q.res.filter(Boolean).length;persist();}if(Q.mode==='boss'){bossAnswer(ok);questionAnswered(LX.boss,q,ok);}if(Q.mode==='mission')questionAnswered(LX.m,q,ok,Q.hint!=null);(ok?SFX.coin:SFX.fizzle)();}
  else if(a==='hint'){const Q=LX.q;if(Q.mode!=='mission'||Q.pick!=null||Q.hint!=null||Q.opts.length<3)return;const q=Q.qs[Q.i],wr=shuf(Q.opts.map((o,k)=>o===q.a?-1:k).filter(k=>k>=0));Q.hint=wr.slice(0,Math.min(2,wr.length-1));SFX.lever();}
  else if(a==='qnext'){const Q=LX.q;if(Q.pick==null)return;if(Q.mode==='boss'&&(LX.boss.hp<=0||LX.boss.sh<=0))return finishBossBattle();if(Q.mode==='mission'&&Q.i===Q.qs.length-1)return finishMission();if(Q.mode==='boss'&&Q.i===Q.qs.length-1){Q.qs=shuf(Q.qs.slice());Q.i=-1;}if(Q.mode!=='boss'&&Q.mode!=='mission'&&Q.i===Q.qs.length-1)return Q.mode==='exam'?finishExam():lxFinish();Q.i++;Q.pick=null;Q.hint=null;Q.opts=shuf([Q.qs[Q.i].a,...Q.qs[Q.i].w]);Q.shownAt=performance.now();}
  lxRender();});
 
 /* ---------- WORLDv6 D1: the original eggs, Egg Exam, hatching, Pet Book and pets (data from legacy.js) ----------
    Odds, rarity tiers, shiny odds, egg prices and creatures are the original game's own values. A better exam score only
-   improves the odds; it never takes anything away. An exam left part-way is refunded the next time the world opens. */
+   improves the odds; it never takes anything away. An exam left before its first answer is refunded; after that, leaving it hatches the egg
+   with the score so far (GREV P-13). */
 function rollHatch(egg,score){const row=LEG.odds[Math.max(0,Math.min(5,score))];let r=Math.random()*100,rar=LEG.tiers[0];
  for(let i=0;i<LEG.tiers.length;i++){if((r-=row[i])<0){rar=LEG.tiers[i];break;}}
  const pool=rar==='cosmic'?LEG.creatures.filter(c=>c.egg==='any'):LEG.creatures.filter(c=>c.egg===egg&&c.rar===rar);const c=pool[Math.floor(Math.random()*pool.length)];
@@ -196,17 +220,22 @@ function startExam(egg){const E=LEG.eggs[egg];if(!E||SAVE.pendEgg)return false;i
  SAVE.pendEgg={egg,free};persist();const qs=examQs(E.orbit);
  LX={id:CUR.lessons.find(l=>l.o===E.orbit).id,view:'exam',i:0,egg,q:{mode:'exam',qs,i:0,res:[],pick:null,opts:shuf([qs[0].a,...qs[0].w]),shownAt:performance.now(),aid:'egg:'+egg+':'+Date.now().toString(36)}};
  hideCard();$('#lx').classList.add('on');lxRender();return true;}
+function hatchEgg(egg,score){const res=rollHatch(egg,score);const r=SAVE.cr[res.c.id]||{n:0,s:0};r.n++;if(res.shiny)r.s++;SAVE.cr[res.c.id]=r;
+ const pet={u:SAVE.nu++,id:res.c.id,sh:res.shiny?1:0,at:Date.now(),age:0,xp:0,nova:0,needs:[]};SAVE.pets.push(pet);if(SAVE.active==null)SAVE.active=pet.u;delete SAVE.pendEgg;persist();petsRefresh();return {res,pet};}
 function finishExam(){const Q=LX.q;if(!Q||Q.finished)return;Q.finished=true;const score=Q.res.filter(Boolean).length,egg=LX.egg;
- const res=rollHatch(egg,score);const r=SAVE.cr[res.c.id]||{n:0,s:0};r.n++;if(res.shiny)r.s++;SAVE.cr[res.c.id]=r;
- const pet={u:SAVE.nu++,id:res.c.id,sh:res.shiny?1:0,at:Date.now(),age:0,xp:0,nova:0,needs:[]};SAVE.pets.push(pet);if(SAVE.active==null)SAVE.active=pet.u;delete SAVE.pendEgg;persist();petsRefresh();
+ const {res,pet}=hatchEgg(egg,score);
  LX.view='reveal';LX.hatch={res,score,pet,taps:0};lxRender();}
-function refundEgg(){const pe=SAVE.pendEgg;if(!pe)return;const E=LEG.eggs[pe.egg];if(E){if(pe.free)SAVE.free[pe.egg]=(SAVE.free[pe.egg]||0)+1;else SAVE.dust+=E.cost;}delete SAVE.pendEgg;persist();
+function shinyOdds(){return (LEG.shinyOdds||500)/(SAVE.mods.includes('beacon')?2:1);}   /* original: 1 in 500, 1 in 250 with the Rainbow Beacon */
+function refundEgg(){const pe=SAVE.pendEgg;if(!pe)return;
+ /* GREV P-13: an exam left part-way after at least one answer (tab closed or reloaded) hatches with the score so far */
+ if(pe.n>0&&LEG.eggs[pe.egg]){const sc=Math.min(pe.ok||0,pe.n),{res}=hatchEgg(pe.egg,sc);
+  setTimeout(()=>toast(`Your ${LEG.eggs[pe.egg].name} exam was left part-way, so it hatched with your score so far (${sc} right): ${CRE[res.c.id]?CRE[res.c.id].name:'a new pet'} joined your pets!`,6500),1200);return;}const E=LEG.eggs[pe.egg];if(E){if(pe.free)SAVE.free[pe.egg]=(SAVE.free[pe.egg]||0)+1;else SAVE.dust+=E.cost;}delete SAVE.pendEgg;persist();
  setTimeout(()=>toast(`Your ${E?E.name:'egg'} exam was left part-way, so the egg was refunded.`,5600),1200);}
 const rarCol=k=>(LEG.rar[k]||{}).col||'#ffffff',rarLbl=k=>(LEG.rar[k]||{}).label||k;
 function eggPanel(egg){const E=LEG.eggs[egg],free=(SAVE.free[egg]||0)>0,row5=LEG.odds[5],row0=LEG.odds[0];
  const owned=LEG.creatures.filter(c=>c.egg===egg),have=owned.filter(c=>(SAVE.cr[c.id]||{}).n).length;
  return `<div class="eyebrow" style="color:${E.c[0]}">Orbit ${E.orbit} egg · ${have}/${owned.length} found</div><h2 id="lxT">${esc(E.name)}</h2><div class="eggart">${E.svg}</div>
- <p>${free?'<b>This one is free!</b> ':''}Hatch it by taking its <b>Egg Exam</b>: 5 questions from Orbit ${E.orbit}. A better score gives better odds for a rare pet. Every score hatches a pet.</p>
+ <p>${free?'<b>This one is free!</b> ':''}Hatch it by taking its <b>Egg Exam</b>: 5 questions from Orbit ${E.orbit}. A better score gives better odds for a rare pet. Every score hatches a pet. Once you answer the first question, closing the exam hatches the egg with your score so far.</p>
  <table class="odds"><tr><th>Score</th>${LEG.tiers.map(t=>`<th style="color:${rarCol(t)}">${esc(rarLbl(t))}</th>`).join('')}</tr>${[0,3,5].map(s=>`<tr><td>${s}/5</td>${LEG.odds[s].map(p=>`<td>${p}%</td>`).join('')}</tr>`).join('')}</table>
  ${orbitOpen(E.orbit)?'':`<p class="try">Opens after you beat the Orbit ${E.orbit-1} boss (in the Orbit ${E.orbit-1} zone).</p>`}<div class="lxbtns"><button class="act" data-lx="exam" data-egg="${egg}" ${(!free&&SAVE.dust<E.cost)||!orbitOpen(E.orbit)?'disabled':''}>🥚 ${free?'Take the Egg Exam (free)':`Take the Egg Exam (${E.cost} ✦)`}</button><button class="act alt" data-lx="book">🐾 Pet Book</button></div>${!free&&SAVE.dust<E.cost?`<p class="model">You have ${SAVE.dust} ✦. Solve experiment-bench goals (+5 each) and clear lessons (+60) to earn more.</p>`:''}`;}
 function bookPanel(sel){let h=`<h2 id="lxT">🐾 Pet Book</h2><p class="model">${Object.keys(SAVE.cr).length} of ${LEG.creatures.length} creatures found. Tap one you own to see it, or make it your follower.</p>`;
@@ -261,9 +290,34 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){musicStop(
 // Save Codes: the whole world save as text, to move between browsers (Safari and the Home Screen app keep separate storage)
 const SC_PREFIX='SQW1:';
 function makeSaveCode(){const j=JSON.stringify(SAVE);return SC_PREFIX+btoa(unescape(encodeURIComponent(j)));}
-function readSaveCode(t){t=String(t||'').replace(/\s+/g,'');if(!t.startsWith(SC_PREFIX))return {err:'That is not a Squish Cosmos world Save Code (it should start with SQW1:).'};if(t.length>3e6)return {err:'That code is too long.'};
- try{const o=JSON.parse(decodeURIComponent(escape(atob(t.slice(SC_PREFIX.length)))));if(!o||typeof o!=='object'||Array.isArray(o)||!('dust' in o))return {err:'That code does not hold a world save.'};
-  return {o,sum:`${+o.dust||0} ✦, ${Array.isArray(o.pets)?o.pets.length:0} pets, ${o.learn?Object.keys(o.learn).length:0} lessons started, ${Array.isArray(o.beaten)?o.beaten.length:0} bosses beaten`};}catch(e){return {err:'That code is damaged or incomplete. Copy the whole code and try again.'};}}
+function readSaveCode(t){t=String(t||'').replace(/\s+/g,'');if(!t.startsWith(SC_PREFIX)){const s2=window.SQC_FROM2D&&SQC_FROM2D.decodeCode(t,atob);if(s2)return from2dCheck(s2);return {err:'That is not a Squish Cosmos world Save Code (it should start with SQW1:).'};}if(t.length>3e6)return {err:'That code is too long.'};
+ let o;try{o=JSON.parse(decodeURIComponent(escape(atob(t.slice(SC_PREFIX.length)))));}catch(e){return {err:'That code is damaged or incomplete. Copy the whole code and try again.'};}
+ if(!o||typeof o!=='object'||Array.isArray(o)||!('dust' in o))return {err:'That code does not hold a world save.'};
+ /* REPAIR2 (Dec 6): a code is cleaned by the same rules as a stored save before anything is shown or restored; the summary counts only what will really be kept */
+ const c=cleanSave(o);if(cleanErr)return {err:'That code holds values this game can\'t use, so it can\'t be restored. Nothing was changed.'};
+ const n=(v)=>Array.isArray(v)?v.length:v&&typeof v==='object'?Object.keys(v).length:0,left=n(o.pets)>c.pets.length||n(o.learn)>n(c.learn)||n(o.beaten)>c.beaten.length||n(o.cr)>n(c.cr);
+ return {o,clean:c,left,sum:`${c.dust} ✦, ${c.pets.length} pets, ${n(c.learn)} lessons started, ${c.beaten.length} bosses beaten`};}
+/* FROM2D (Dec 11, 2026; the 3D world becomes the main game): a player's progress from the 2D game, checked by the same cleaning
+   rules before anything is shown or restored. The 2D game's sqc2.* saves are only read, never written (from2d.js). */
+function from2dCheck(state){const F=window.SQC_FROM2D;if(!F)return {err:'The copy-over tool did not load. Reload the page and try again.'};
+ const w=F.toWorld(state,Date.now());if(!w)return {err:'That save has no 2D game progress in it.'};const c=cleanSave(w);if(cleanErr)return {err:'That 2D save holds values this world can\'t use, so it can\'t be brought over. Nothing was changed.'};
+ const n=(v)=>Array.isArray(v)?v.length:v&&typeof v==='object'?Object.keys(v).length:0,left=n(w.pets)>c.pets.length||n(w.learn)>n(c.learn)||n(w.cr)>n(c.cr);
+ return {o:w,clean:c,left,from2d:F.leftBehind(state),sum:`${c.dust} ✦, ${c.pets.length} pets, ${n(c.learn)} lessons started, ${c.beaten.length} bosses beaten (from the 2D game)`};}
+function from2dPlayers(){try{return window.SQC_FROM2D?SQC_FROM2D.listPlayers(localStorage):[];}catch(e){return [];}}
+const F2D_TRIES={n:0,until:0};
+function from2dPanel(S2){const ps=from2dPlayers();let h=`<h3>Bring your progress from the 2D game</h3>`;
+ if(SAVE.from2d)h+=`<p class="model">2D game progress was brought into this world on ${esc(new Date(SAVE.from2d).toLocaleDateString())}.</p>`;
+ h+=`<p class="model">The 3D world is becoming the main Squish Cosmos game. Your pets, stardust, lessons, bosses and cards from the 2D game can come with you. The 2D game keeps its own copy, untouched.</p>`;
+ if(ps.length)h+=`<div class="lxbtns">${ps.map(p=>`<button class="act alt" data-lx="f2d" data-id="${esc(p.id)}">Bring over ${esc(p.name)}${p.hasPin?' 🔒':''}</button>`).join('')}</div>`;
+ else h+=`<p class="model">There is no 2D game progress in this browser. In the 2D game, open Settings and download a backup or copy a Save Code, then paste it in the Save Code box below or choose the backup file here.</p>`;
+ if(S2.f2dPin){const p=ps.find(x=>x.id===S2.f2dPin);if(p)h+=`<p>Type ${esc(p.name)}'s 4-number PIN from the 2D game:</p><input id="f2dPin" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN"><div class="lxbtns"><button class="act" data-lx="f2dpin" data-id="${esc(p.id)}">Check the PIN</button></div>`;}
+ h+=`<div class="lxbtns"><label class="act alt">Choose a 2D backup file<input type="file" id="f2dFile" accept=".txt,text/plain" hidden></label></div>`;
+ return h;}
+function from2dPick(id,pin){const p=from2dPlayers().find(x=>x.id===id);if(!p)return {err:'That player is no longer saved in this browser.'};
+ if(p.hasPin){const now=Date.now();if(now<F2D_TRIES.until)return {err:'Too many wrong PINs. Wait a minute and try again.',pin:id};if(pin==null)return {pin:id};
+  if(!SQC_FROM2D.pinOk(p,pin)){if(++F2D_TRIES.n>=5){F2D_TRIES.n=0;F2D_TRIES.until=now+60000;}return {err:'That PIN doesn\'t match.',pin:id};}F2D_TRIES.n=0;}
+ return from2dCheck(p.state);}
+function from2dShow(r){LX.set=Object.assign(LX.set||{},{f2dPin:r.pin||null,err:r.err||null,sum:r.sum||null,obj:r.clean||null,left:!!r.left,f2dLeft:r.from2d||null});}
 const BAK=SKEY+'.bak';
 function replacePlayerSave(nextText, undo=false) {
   if (GATE || saveReloadPending) return false;
@@ -307,14 +361,16 @@ function settingsPanel(){const S2=LX.set||{};let bak=false;try{bak=!!localStorag
  return `<h2 id="lxT">⚙ Settings</h2>${playersPanel()}<h3>Music</h3><p class="model">Public-domain classics from the original game, played by your device.${SAVE.sound?'':' Sound is off (🔇): turn it on to hear music.'}</p>
  <div class="lxbtns">${[['','Off']].concat(Object.entries(LEG.music||{}).map(([k,t])=>[k,`${t.name} · ${t.by}`])).map(([k,n])=>`<button class="act ${(SAVE.music||'')===k?'':'alt'}" data-lx="music" data-k="${k}" aria-pressed="${(SAVE.music||'')===k}">${esc(n)}</button>`).join('')}</div>
  <h3>Vibration</h3><p class="model">A light tap when you squish a pet, solve a goal or hatch an egg (Android phones; on iPhone, iOS 18 or newer gives one light tap).</p><div class="lxbtns"><button class="act ${SAVE.hapOff?'alt':''}" data-lx="hap" aria-pressed="${!SAVE.hapOff}">📳 Vibration: ${SAVE.hapOff?'off':'on'}</button></div>
- <h3>Save Code</h3><p class="model"><b>Last backup:</b> ${SAVE.bk?bkAgo(SAVE.bk):'never'}. Your world progress lives in this browser. Make a Save Code to keep a copy or to move it to another browser (on iPhone, Safari and the Home Screen app keep separate progress).</p>
- <div class="lxbtns"><button class="act" data-lx="mkcode">Make a Save Code</button></div>${S2.code?`<textarea class="code" readonly aria-label="Your Save Code">${esc(S2.code)}</textarea><div class="lxbtns"><button class="act" data-lx="copycode">Copy</button></div>`:''}
+ ${from2dPanel(S2)}
+ <h3>Save Code</h3>${saveOff||saveFailN?`<p class="no">⚠ Saving isn't working in this browser right now${loadNote==='damaged-kept'?' (your earlier save is being kept exactly as it was)':''}. Make a Save Code below to keep a copy of your progress.</p>`:''}${loadNote==='damaged'?'<p class="model">Your earlier world save couldn\'t be read, so an untouched copy of it was kept on this device.</p>':''}<p class="model"><b>Last backup:</b> ${SAVE.bk?bkAgo(SAVE.bk):'never'}. Your world progress lives in this browser. Make a Save Code to keep a copy or to move it to another browser (on iPhone, Safari and the Home Screen app keep separate progress).</p>
+ <div class="lxbtns"><button class="act" data-lx="mkcode">Make a Save Code</button></div>${S2.code?`<textarea class="code" readonly aria-label="Your Save Code">${esc(S2.code)}</textarea><div class="lxbtns"><button class="act" data-lx="copycode">Copy</button><button class="act alt" data-lx="savefile">Save backup file</button></div>`:''}
  <p class="model">To restore, paste a Save Code here:</p><textarea class="code" id="pasteCode" aria-label="Paste a Save Code">${esc(S2.paste||'')}</textarea><div class="lxbtns"><button class="act alt" data-lx="chkcode">Check the code</button></div>
- ${S2.err?`<p class="no">${esc(S2.err)}</p>`:''}${S2.sum?`<p>This code holds: <b>${esc(S2.sum)}</b>. Restoring replaces the progress in this browser; your current progress is kept as a backup.</p><div class="lxbtns"><button class="act" data-lx="restore">Yes, restore it</button></div>`:''}
+ ${S2.err?`<p class="no">${esc(S2.err)}</p>`:''}${S2.sum?`<p>This code holds: <b>${esc(S2.sum)}</b>.${S2.left?' A few parts this game doesn\'t recognise will be left out.':''}${S2.f2dLeft?' Staying behind in the 2D game: '+esc(S2.f2dLeft.join(', '))+'.':''} Restoring replaces the progress in this browser; your current progress is kept as a backup.</p><div class="lxbtns"><button class="act" data-lx="restore">Yes, restore it</button></div>`:''}
  ${bak?'<div class="lxbtns"><button class="act alt" data-lx="undorestore">Undo the last restore</button></div>':''}
  <h3>Play full screen on iPhone</h3><p class="model">In Safari tap Share (the square with the arrow), then <b>Add to Home Screen</b>. Open Squish World from its icon: no address bar, and it works offline. The Home Screen app keeps its own progress, so make a Save Code here first and restore it there.${isStandalone()?' <b>You are playing the Home Screen app now.</b>':''}</p>
  <h3>Having a problem?</h3><p class="model">Make a device report and send it to the person helping you. It lists this device, how smoothly the game runs and any errors. It has no name and none of your answers.</p>
- <div class="lxbtns"><button class="act alt" data-lx="devreport">📋 Make a device report</button></div>${S2.rep?`<textarea class="code" readonly aria-label="Device report">${esc(S2.rep)}</textarea><div class="lxbtns"><button class="act" data-lx="copyrep">Copy</button></div>`:''}`;}
+ <div class="lxbtns"><button class="act alt" data-lx="devreport">📋 Make a device report</button></div>${S2.rep?`<textarea class="code" readonly aria-label="Device report">${esc(S2.rep)}</textarea><div class="lxbtns"><button class="act" data-lx="copyrep">Copy</button></div>`:''}
+ <h3>For grown-ups: privacy</h3><p class="model">Player names, pets and progress are stored only in this browser on this device. The game has no accounts, ads, trackers or analytics, and it sends nothing about the player anywhere: it only downloads its own files from this website. The Sources links in a lesson open other websites only when tapped. Clearing this website's data (or the browser removing it) erases the progress, so make a Save Code and keep it somewhere safe.</p>`;}
 // BEST1: a plain-text report for a real phone or computer that misbehaves (no name, no answers; nothing is sent)
 function deviceReport(){let gpu='?',maxTex='?';try{const gl=renderer.getContext(),ex=gl.getExtension('WEBGL_debug_renderer_info');gpu=ex?gl.getParameter(ex.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);maxTex=gl.getParameter(gl.MAX_TEXTURE_SIZE);}catch(e){}
  const m=renderer.info.memory,r=renderer.info.render,mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576)+' MB':'n/a';let sz=0;try{sz=(localStorage.getItem(SKEY)||'').length;}catch(e){}
@@ -326,12 +382,12 @@ function deviceReport(){let gpu='?',maxTex='?';try{const gl=renderer.getContext(
   `Camera: ${cam.mode} · sound ${SAVE.sound?'on':'off'} · music ${SAVE.music||'off'}`,
   `Players on this device: ${PL.list.length}${playerMe().pin?' · this one has a PIN':''}`,
   `Progress: ${SAVE.dust} stardust · ${SAVE.pets.length} pets · ${CUR.lessons.filter(l=>learnClear(l.id)).length}/55 lessons · bosses ${SAVE.beaten.join(',')||'none'} · save ${sz} bytes`,
-  `Errors: ${ERRS.length?ERRS.join(' | '):'none'}`].join('\n');}
+  `Saving: ${saveOff?'off ('+(loadNote||'blocked')+')':saveFailN?'failing ('+saveFailN+' tries)':'working'}${loadNote==='damaged'?' · an unreadable earlier save was kept':''}`,`Errors: ${ERRS.length?ERRS.join(' | '):'none'}`].join('\n');}
 // offline: a service worker, on https or this computer only (never in the test modes unless asked)
 if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))&&(!/wtest/.test(location.hash)||/wtest-sw/.test(location.hash))){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 
 $('#bSet').addEventListener('click',()=>{audio();if(LX&&LX.view==='settings')return lxClose();lxOpen(CUR.lessons[0].id,'settings');});
-$('#needChip').addEventListener('click',()=>{audio();const p=activePet();if(p){LX={id:CUR.lessons[0].id,view:'book',i:0,sel:p.id};hideCard();$('#lx').classList.add('on');lxRender();}});
+$('#needChip').addEventListener('click',()=>{audio();const p=activePet();if(p){if(examBlock())return;if(LX)lxClose();LX={id:CUR.lessons[0].id,view:'book',i:0,sel:p.id};hideCard();$('#lx').classList.add('on');lxRender();}});
 $('#bPets').addEventListener('click',()=>{audio();if(LX&&LX.view==='book')return lxClose();lxOpen(CUR.lessons[0].id,'book');});
 $('#bAtlas').addEventListener('click',()=>{audio();if(LX&&LX.view==='atlas')return lxClose();lxOpen((STN['o1-gravity']?'o1-gravity':CUR.lessons[0].id),'atlas');});
 buildPosts();
@@ -389,7 +445,7 @@ function heart(p){if(!HEART0){const s0=label('♥',{bg:'rgba(255,127,191,.95)',b
 /* (from 07-home.js) */
 function heartGone(h){if(h.h.parent)h.h.parent.remove(h.h);h.h.material.dispose();}
 /* (from 07-home.js) */
-function goWorld(name){if(busy||!(WORLDS[name]||ZONE_NAMES.includes(name)||name==='home'))return;busy=true;SFX.door();
+function goWorld(name){if(busy||!(WORLDS[name]||ZONE_NAMES.includes(name)||name==='home'))return;busy=true;SFX.door();obsHide();
  if(WORLDS[name])return fadeSwitch(name);$('#fade').classList.add('on');setTimeout(()=>{ensureWorld(name);fadeSwitch(name);},40); /* first visit: build behind the fade */}
 /* (from 07-home.js) */
 function fadeSwitch(name,after){const to=WORLDS[name];if(cardBench)benchCardShow(null);if(HELD)releaseHeld(true);useBuf=0;usePressed=false; /* a Use press never carries over to the next place */$('#fade').classList.add('on');
@@ -403,7 +459,7 @@ function fadeSwitch(name,after){const to=WORLDS[name];if(cardBench)benchCardShow
   storyEnter(name);
   if(name==='moon'&&!visited.moon){visited.moon=1;setTimeout(()=>toast('Moon Base! Everything feels lighter here. Try a big jump.',5500),300);}},230);}
 /* (from 07-home.js) */
-function travel(name){if(busy||!WORLDS[name]||!W.rocket)return;rideOff();if(HELD)releaseHeld(true);busy=true;useBuf=0;usePressed=false;const R=W.rocket;
+function travel(name){if(busy||!WORLDS[name]||!W.rocket)return;rideOff();if(HELD)releaseHeld(true);busy=true;useBuf=0;obsHide();usePressed=false;const R=W.rocket;
  cap.g.visible=cap.shadow.visible=false;pets.forEach(p=>{p.o.g.visible=p.o.shadow.visible=false;p.hearts.forEach(heartGone);p.hearts=[];});
  hideCard();SFX.launch();launch={R,t:0,y0:R.position.y,to:name,switched:false};}
 /* (from 07-home.js) */

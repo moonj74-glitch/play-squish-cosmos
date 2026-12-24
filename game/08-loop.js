@@ -1,5 +1,5 @@
 'use strict';
-/* Squish Cosmos 3D world, part 8 of 9: camera, the next-step guide, input, simulation, the main loop, the test hook, critters, Daily Star.
+/* Squish Cosmos 3D world, part 8 of 10: camera, the next-step guide, input, simulation, the main loop, the test hook, critters, Daily Star.
    The parts load in order (see index.html) and share one set of names, so a name is never declared twice. */
 /* ---------- camera ---------- */
 const MODES={adv:{d:9.5,pitch:.46,la:.9,turn:1.25},high:{d:13,pitch:.86,la:0,turn:0},close:{d:5,pitch:.3,la:.36,turn:2.2}};
@@ -48,7 +48,7 @@ function setMode(m){if(!MODES[m]||!CAMS.includes(m))m=CAM0;cam.mode=m;$('#camLbl
 function camNext(){setMode(CAMS[(CAMS.indexOf(cam.mode)+1)%CAMS.length]);}
 function updateCamera(dt,now){const M=MODES[cam.mode];const k=1-Math.exp(-dt*9);cam.tx=lerp(cam.tx,P.x,k);cam.tz=lerp(cam.tz,P.z,k);if(cam.watchT>0)cam.watchT-=dt;cam.ty=lerp(cam.ty,cam.watchT>0?Math.max(P.y+1,cam.watchY):P.y+1,1-Math.exp(-dt*5));
  const spd=Math.hypot(P.vx,P.vz);
- if(cam.focusT>0){cam.focusT-=dt;if(cam.dragging)cam.focusT=0;else cam.yaw+=angDiff(cam.yaw,cam.focusYaw)*Math.min(1,dt*4);}
+ if(cam.focusT>0){cam.focusT-=dt;if(cam.dragging)cam.focusT=0;else if(DETAIL_MOTION.matches){cam.yaw=cam.focusYaw;cam.focusT=0;}else cam.yaw+=angDiff(cam.yaw,cam.focusYaw)*Math.min(1,dt*4);}   // GREV P-10: reduced motion cuts instead of swinging
  else if(M.turn&&spd>1&&!cam.dragging&&now-cam.lastDrag>900){const want=P.f+PI,d=angDiff(cam.yaw,want);if(Math.abs(d)<2.6)cam.yaw+=d*Math.min(1,dt*M.turn*clamp(spd/6,0,1));}
  const tgtD=M.d*cam.zoom*(cam.mode==='adv'&&W.camIn||1)*(RIDE?1.15:1),tgtP=clamp(M.pitch+(cam.mode==='high'&&W.camPitch||0)+cam.pitchAdj,.12,1.3);cam.d=lerp(cam.d,tgtD,1-Math.exp(-dt*6));cam.pitch=lerp(cam.pitch,tgtP,1-Math.exp(-dt*6));
  const cx=cam.tx+Math.sin(cam.yaw)*Math.cos(cam.pitch)*cam.d,cy=cam.ty+Math.sin(cam.pitch)*cam.d,cz=cam.tz+Math.cos(cam.yaw)*Math.cos(cam.pitch)*cam.d;
@@ -63,9 +63,14 @@ function updateFade(dt){const tgt=new T.Vector3(P.x,P.y+.9,P.z);tmpV.copy(camera
 /* ---------- input ---------- */
 const keys=new Set();let jumpHeld=false,usePressed=false;
 const stick={id:null,x:0,y:0,ox:0,oy:0};const look=new Map();let pinch0=0,zoom0=1;
-addEventListener('keydown',e=>{audio();if(e.target&&e.target.tagName==='BUTTON'&&(e.key==='Enter'||e.key===' '))return;
- /* WORLDv18: typing a name or PIN (or a Save Code) is not a game key; the players screen blocks the game */
- if(PLX.view||e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')&&e.key!=='Escape')return;
+if(loadNote)setTimeout(()=>toast(loadNote==='blocked'?"This browser is blocking saves, so progress won't be kept. Make a Save Code in ⚙ Settings to keep a copy.":"Your earlier world save couldn't be read, so an untouched copy was kept. Ask for help in ⚙ Settings → Having a problem?",7000),1500);
+/* REPAIR3 (Dec 6): game keys never act while you type in a box (the Save Code box, a name or PIN, a number box, a slider) or hold Ctrl/Cmd/Alt.
+   Escape in a box only leaves the box, so a half-typed Save Code is never thrown away. */
+const typingIn=t=>!!t&&(t.isContentEditable||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||(t.tagName==='INPUT'&&!/^(button|submit|reset|checkbox|radio|color|file|image)$/i.test(t.type||'')));
+addEventListener('keydown',e=>{audio();if(typingIn(e.target)){if(e.key==='Escape'&&!PLX.view){e.preventDefault();e.target.blur();}return;}if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.target&&e.target.tagName==='BUTTON'&&(e.key==='Enter'||e.key===' '))return;
+ /* WORLDv18: the players screen blocks the game */
+ if(PLX.view)return;
  const k=e.code;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault();
  if(e.repeat&&(k==='KeyE'||k==='Enter'||k==='KeyC'||k==='KeyP'||k==='KeyH'))return;
  keys.add(k);if(k==='Space'){if(!jumpHeld)P.jbuf=.13;jumpHeld=true;}
@@ -86,7 +91,11 @@ function endPtr(e){if(e.type==='pointerup'){const l=look.get(e.pointerId),now=pe
  if(e.pointerId===stick.id){stick.id=null;stick.x=stick.y=0;$('#joyBase').style.display='none';}if(look.delete(e.pointerId)){pinch0=0;if(!look.size){cam.dragging=false;cam.lastDrag=performance.now();}else{const [a]=[...look.values()];}}}
 canvas.addEventListener('pointerup',endPtr);canvas.addEventListener('pointercancel',endPtr);canvas.addEventListener('lostpointercapture',endPtr);
 canvas.addEventListener('wheel',e=>{e.preventDefault();cam.zoom=clamp(cam.zoom*(e.deltaY>0?1.1:1/1.1),.55,1.7);},{passive:false});
-document.addEventListener('gesturestart',e=>e.preventDefault());
+// GREV P-16: pinch-zoom stays blocked over the 3D world and its controls, but lesson, help and player panels can be zoomed
+document.addEventListener('gesturestart',e=>{const t=e.target;if(!(t&&t.closest&&t.closest('#lx,#help,#pl,#card')))e.preventDefault();});
+/* GREV P-09: iPhone Safari unlocks sound on a finished tap (touchend or click), not always on pointerdown, so those also
+   start the sound once (audio() resumes a suspended context every time it is called) */
+for(const ev of ['touchend','click','keydown'])document.addEventListener(ev,()=>audio(),{once:true,capture:true,passive:true});
 function holdBtn(el,down,up){el.addEventListener('pointerdown',e=>{audio();e.preventDefault();el.classList.add('down');down();try{el.setPointerCapture(e.pointerId);}catch(_){}});
  const u=e=>{el.classList.remove('down');up&&up();};el.addEventListener('pointerup',u);el.addEventListener('pointercancel',u);el.addEventListener('lostpointercapture',u);el.addEventListener('contextmenu',e=>e.preventDefault());}
 holdBtn($('#bJump'),()=>{P.jbuf=.13;jumpHeld=true;},()=>{jumpHeld=false;});
@@ -198,7 +207,9 @@ function qualityStep(ms){PF.sum+=ms;PF.n++;if(PF.sum<1500)return;const a=PF.sum/
 
 /* ---------- main loop ---------- */
 let last=performance.now(),accum=0,frames=0,idleDraw=0,DRAWS=0;const STEP=1/60;
-function frame(now){requestAnimationFrame(frame);if(arenaOn()||ctxLost){last=now;accum=0;return;}let dt=(now-last)/1000;last=now;if(dt>.25)dt=.25;if(dt<=0)return;const idle=!!LX;if(!idle)perfTrack(dt*1000);frames++;
+/* WORLDv19: later parts add per-frame checks here once they have loaded (game/10-tours.js) */
+const FRAME_HOOKS=[];
+function frame(now){requestAnimationFrame(frame);if(arenaOn()||ctxLost){last=now;accum=0;return;}let dt=(now-last)/1000;last=now;if(dt>.25)dt=.25;if(dt<=0)return;const idle=!!LX;if(!idle)perfTrack(dt*1000);frames++;for(const h of FRAME_HOOKS)h();
  accum+=dt;let n=0;while(accum>=STEP&&n<8){tick(STEP);accum-=STEP;n++;}if(n===8)accum=0;
  if(idle){if(now-idleDraw<250)return;idleDraw=now;}   // BEST1: behind a panel the world is only refreshed 4 times a second
  const t=now/1000;animate(dt,t);updateCamera(dt,now);gwPtrTick();chatStep(dt);updateFade(dt);fadeLabels();renderer.render(W.scene,camera);DRAWS++;
@@ -243,21 +254,33 @@ function critNear(r){if(!W.crit)return null;let best=null,bd=r;for(const k of W.
    or a boss beaten and no Save Code copied in 14 days, a reminder at most every 5 days. */
 function today(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
 function bestEgg(){let e='solar';for(const k of EGG_KEYS)if(orbitOpen(LEG.eggs[k].orbit))e=k;return e;}
-function dailyCheck(){const d=today();if(SAVE.lastDaily===d)return null;SAVE.lastDaily=d;
+const GAP0=SAVE.seenAt||0;   // when this player last opened the world (before this visit)
+/* GREV r3 (Vibe C5): the day still turns at local midnight (the original rule), but a date that goes back by a day
+   (flying west, a clock set back) no longer gives a second Daily Star for a day already rewarded. A saved date more
+   than a day ahead (a clock that was wrong) is ignored, as before. */
+function dayNum(s){const m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s||'');return m?Math.round(Date.UTC(+m[1],m[2]-1,+m[3])/864e5):null;}
+function dailyDue(last,d){const a=dayNum(last),b=dayNum(d);if(a===null||b===null)return last!==d;return b>a||a-b>1;}
+function dailyCheck(){SAVE.seenAt=Date.now();const d=today();if(!dailyDue(SAVE.lastDaily,d))return null;SAVE.lastDaily=d;
  if(!SAVE.pets.length&&!SAVE.beaten.length){persist();return null;}   /* first day: the starting egg is the gift */
- const e=bestEgg();if((SAVE.free[e]||0)<99)SAVE.free[e]=(SAVE.free[e]||0)+1;persist();
- softToast(`🌟 Daily Star! A free ${LEG.eggs[e].name} is waiting beside the Orbit ${LEG.eggs[e].orbit} entrance.`,6500);return e;}
-function bkNudge(){const worth=SAVE.pets.length>=3||SAVE.beaten.length>0;if(!worth)return false;const day=864e5,now=Date.now();
- if(SAVE.bk&&now-SAVE.bk<14*day)return false;if(SAVE.bkNag&&now-SAVE.bkNag<5*day)return false;SAVE.bkNag=now;persist();
+ const e=bestEgg(),full=(SAVE.free[e]||0)>=99;if(!full)SAVE.free[e]=(SAVE.free[e]||0)+1;persist();
+ softToast(full?`🌟 Daily Star! Your basket of free ${LEG.eggs[e].name}s is full (99). Hatch some to make room for tomorrow's.`   /* GREV r3 (Vibe C9) */
+  :`🌟 Daily Star! A free ${LEG.eggs[e].name} is waiting beside the Orbit ${LEG.eggs[e].orbit} entrance.`,6500);return e;}
+/* GREV P-07: iPhone Safari may clear a website's storage after 7 days without a visit, so the reminder starts with the
+   first pet, and also comes back after any gap of 5 or more days (gap = time since the last visit, SAVE.seenAt) */
+function bkNudge(){const worth=SAVE.pets.length>=1||SAVE.beaten.length>0,day=864e5,now=Date.now(),gap=!!(GAP0&&now-GAP0>=5*day&&(!SAVE.bk||now-SAVE.bk>=5*day));if(!worth)return false;
+ if(!gap){if(SAVE.bk&&now-SAVE.bk<14*day)return false;if(SAVE.bkNag&&now-SAVE.bkNag<5*day)return false;}SAVE.bkNag=now;persist();
  softToast(SAVE.bk?'It has been a while! Keep your pets safe: ☰ ⚙ Settings → Make a Save Code → Copy.':'Keep your pets safe: ☰ ⚙ Settings → Make a Save Code → Copy, and paste it somewhere safe.',7000);return true;}
 function isIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
 function a2hsTip(){if(SAVE.a2hsTip||!isIOS()||isStandalone())return false;SAVE.a2hsTip=1;persist();
  softToast('📱 Tip: in Safari tap Share, then Add to Home Screen, to play full screen. The Home Screen app keeps its own progress: see ⚙ Settings.',8000);return true;}
 /* vibration: the original game's patterns; iPhone Safari has no vibrate(), so flipping a hidden native switch gives one
    light tap (iOS 18 or newer, only during a tap) */
+/* GREV r3 (Vibe C7): which way to vibrate is decided once, and the hidden switch is made once and reused */
+let BUZ_V=null,BUZ_SW=null;
 function buzz(k){if(SAVE.hapOff)return;const p=(LEG.hap||{})[k];if(!p)return;if(TEST)(window.__bz=window.__bz||[]).push(k);
- try{if(typeof navigator.vibrate==='function'){navigator.vibrate(p);return;}}catch(e){}
- try{const l=document.createElement('label'),i=document.createElement('input');l.style.display='none';l.setAttribute('aria-hidden','true');i.type='checkbox';i.setAttribute('switch','');l.appendChild(i);document.head.appendChild(l);l.click();l.remove();}catch(e){}}
+ if(BUZ_V===null)BUZ_V=typeof navigator.vibrate==='function';
+ try{if(BUZ_V){navigator.vibrate(p);return;}}catch(e){}
+ try{if(!BUZ_SW||!BUZ_SW.isConnected){const l=document.createElement('label'),i=document.createElement('input');l.style.display='none';l.setAttribute('aria-hidden','true');i.type='checkbox';i.tabIndex=-1;i.setAttribute('switch','');l.appendChild(i);document.head.appendChild(l);BUZ_SW=l;}BUZ_SW.click();}catch(e){}}
 for(const [k,h] of [['crystal','good'],['fizzle','bad'],['hatch','reveal'],['squish','good'],['crack','crack'],['mount','good']]){const f=SFX[k];if(f)SFX[k]=(...a)=>{f(...a);buzz(h);};}
 /* pet chat */
 const CHAT={on:null,cd:TEST?Infinity:50,tapAt:-99},chatV=new T.Vector3();
@@ -269,7 +292,7 @@ function chatTap(p){const L=LEG.chat,now=performance.now()/1000;if(!L||now-CHAT.
 function chatStep(dt){const el=$('#chat');
  if(!CHAT.on){if(!LX&&!busy&&!cardBench&&!arenaOn()&&!$('#toast').classList.contains('on')){CHAT.cd-=dt*(critNear(6)?4:1);if(CHAT.cd<=0)chatStart();}if(el.classList.contains('on'))el.classList.remove('on');return;}
  const C=CHAT.on;if(LX||busy||arenaOn()||cardBench){CHAT.on=null;el.classList.remove('on');return;}
- C.t+=dt;let st=C.steps[C.i];if(C.t>st[2]){C.i++;C.t=0;if(C.i>=C.steps.length){const was=C.auto;CHAT.on=null;el.classList.remove('on');if(was&&!SAVE.chatTip){SAVE.chatTip=1;persist();softToast('Tap a pet any time to hear a space fact.',4500);}return;}st=C.steps[C.i];}
+ C.t+=dt;let st=C.steps[C.i];if(C.t>st[2]){C.i++;C.t=0;if(C.i>=C.steps.length){const was=C.auto;CHAT.on=null;el.classList.remove('on');if(was&&!SAVE.chatTip){SAVE.chatTip=1;   /* saved with the next real save */softToast('Tap a pet any time to hear a space fact.',4500);}return;}st=C.steps[C.i];}
  const p=st[0],g=p.o.g;if(!g.parent){CHAT.on=null;el.classList.remove('on');return;}
  g.updateWorldMatrix(true,false);chatV.setFromMatrixPosition(g.matrixWorld);chatV.y+=1.25*g.scale.y;chatV.project(camera);
  if(chatV.z>1){el.classList.remove('on');return;}
@@ -277,7 +300,7 @@ function chatStep(dt){const el=$('#chat');
  const x=clamp((chatV.x+1)/2*innerWidth,130,innerWidth-130),y=clamp((1-chatV.y)/2*innerHeight,150,innerHeight-40);el.style.left=x+'px';el.style.top=y+'px';el.classList.add('on');}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!TEST)dailyCheck();});
 if(!TEST){critSpawn();dailyCheck();setTimeout(bkNudge,9000);setTimeout(a2hsTip,25000);try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){}}
-if(TEST)window.__w={critSpawn,critNear,get crit(){return WORLDS.outdoor.crit;},cap,CHAT,chatStart,chatTap,dailyCheck,bestEgg,today,bkNudge,a2hsTip,buzz,isIOS,SFX,BDEF,benchNear,benchTest,get guidePin(){return GUIDE_PIN;},persist,get ride(){return RIDE;},rideToggle,squishPet,tapWorld,homeList,get rideY(){return RIDE_Y;},MAXSPD,RIDE_SPD,guideStep,guideWaypoint,get guide(){return GUIDE;},guideNow,qualityStep,deviceReport,camNext,get quality(){return quality;},get draws(){return DRAWS;},get labels(){return LABELS.length;},get ctxLost(){return ctxLost;},renderer,get camera(){return camera;},get hubNext(){return HUBNEXT.o;},ARCH,LUMC,nextOrbit,zoneRefresh,get ART(){return ART;},artLoad,speakParts,P,cam,pets,SAVE,WORLDS,ZONE_NAMES,get zonesBuilt(){return zonesBuilt;},ensureWorld,buildAllZones(){for(const z of ZONE_NAMES)ensureWorld(z);return Object.keys(WORLDS).length;},get world(){return W.name;},get near(){return near&&near.id;},get forge(){return WORLDS.nursery.forge;},
+if(TEST)window.__w={from2dCheck,from2dPlayers,cleanSave,stepNeeds,get saveState(){return {saveOff,saveFailN,loadNote};},critSpawn,critNear,get crit(){return WORLDS.outdoor.crit;},cap,CHAT,chatStart,chatTap,dailyCheck,bestEgg,today,bkNudge,a2hsTip,buzz,isIOS,SFX,BDEF,benchNear,benchTest,get guidePin(){return GUIDE_PIN;},persist,get ride(){return RIDE;},rideToggle,squishPet,tapWorld,homeList,get rideY(){return RIDE_Y;},MAXSPD,RIDE_SPD,guideStep,guideWaypoint,get guide(){return GUIDE;},guideNow,qualityStep,deviceReport,camNext,get quality(){return quality;},get draws(){return DRAWS;},get labels(){return LABELS.length;},get ctxLost(){return ctxLost;},renderer,get camera(){return camera;},get hubNext(){return HUBNEXT.o;},ARCH,LUMC,nextOrbit,zoneRefresh,get ART(){return ART;},artLoad,speakParts,P,cam,pets,SAVE,WORLDS,ZONE_NAMES,get zonesBuilt(){return zonesBuilt;},ensureWorld,buildAllZones(){for(const z of ZONE_NAMES)ensureWorld(z);return Object.keys(WORLDS).length;},get world(){return W.name;},get near(){return near&&near.id;},get forge(){return WORLDS.nursery.forge;},
  teleport(x,z,f){P.x=x;P.z=z;P.vx=P.vz=0;P.y=groundAt(W,x,z,99);if(f!=null)P.f=f;cam.yaw=P.f+PI;cam.tx=x;cam.tz=z;pets.forEach((p,i)=>{p.x=x+(i?-1:1);p.z=z+1;p.follow=false;});near=pickNear();},
  setMode,perf(){const i=renderer.info.render;return {fps:+PF.fps.toFixed(1),avgMs:+PF.avg.toFixed(2),calls:i.calls,triangles:i.triangles,ratio:renderer.getPixelRatio(),frames};},
  camDist(){return Math.hypot(camera.position.x-cam.tx,camera.position.y-cam.ty,camera.position.z-cam.tz);},camPos(){return camera.position.toArray();},

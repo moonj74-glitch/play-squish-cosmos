@@ -1,5 +1,5 @@
 'use strict';
-/* Squish Cosmos 3D world, part 7 of 9: Home, station modules, stargazing, comets, riding and squishing your pet.
+/* Squish Cosmos 3D world, part 7 of 10: Home, station modules, stargazing, comets, riding and squishing your pet.
    The parts load in order (see index.html) and share one set of names, so a name is never declared twice. */
 /* ---------- BEST step 2: Home. The creatures you have hatched live here (up to 16, rarest in the middle). ----------
    Walk up and USE (or tap) one to squish it and hear its fact. The room is built on the first visit and re-filled whenever
@@ -36,7 +36,6 @@ function homeStep(dt,t){for(const e of W.homePets){e.cheer=Math.max(0,e.cheer-dt
 /* ---- station modules: the original MODS (names, prices, perks, icons from legacy.js) on 9 build pads around the Home room ---- */
 const MODS=LEG.mods||[],MODK=Object.fromEntries(MODS.map(m=>[m.id,m]));
 function dustMult(){return 1+(hasMod('telescope')?.05:0)+(hasMod('greenhouse')?.10:0)+(hasMod('observatory')?.15:0);}   /* original: pet care and stargazing */
-function shinyOdds(){return (LEG.shinyOdds||500)/(hasMod('beacon')?2:1);}   /* original: 1 in 500, 1 in 250 with the Rainbow Beacon */
 const MOD_LOOK={telescope:['🔭',0x82c9ff],habitat:['🏡',0x78f0c6],solar:['☀️',0x3f6fd8],studio:['🎵',0xff8fc8],greenhouse:['🌱',0x4cc77a],radio:['📡',0xdfe6f5],beacon:['🌈',0xffd76a],observatory:['🏛️',0xe6e0ff],reactor:['⚛️',0xffb347]};
 const MOD_NOTE={habitat:'In the 3D world: 22 creatures live in your Home instead of 16.'};
 const modPos=i=>{const a=(40+i*26.5)*PI/180;return {x:Math.sin(a)*8.6,z:Math.cos(a)*8.6};};   /* the back three quarters of the room: clear of the exit and the Pet Book */

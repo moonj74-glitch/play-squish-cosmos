@@ -1,5 +1,5 @@
 'use strict';
-/* Squish Cosmos 3D world, part 5 of 9: bosses and orbit progress, missions, the Fusion Core, the Nova Lab, pet needs, outfits, the boss arena.
+/* Squish Cosmos 3D world, part 5 of 10: bosses and orbit progress, missions, the Fusion Core, the Nova Lab, pet needs, outfits, the boss arena.
    The parts load in order (see index.html) and share one set of names, so a name is never declared twice. */
 /* ---------- WORLDv6 D2: bosses, orbit progression, scientist cards and graduation (the original game's rules) ----------
    Orbit N's egg and boss open when Orbit N−1's boss is beaten (Orbit 1 is open from the start). A boss also needs about
@@ -31,11 +31,11 @@ function bossIntroPanel(){const o=LX.o,Bd=LEG.bosses[o],p=orbitProgress(o),open=
  return `<div class="eyebrow" style="color:#ff4d6d">Orbit ${o} boss · ${esc(Bd.corp)}</div><h2 id="lxT">${esc(Bd.name)}</h2><p>“${esc(Bd.intro)}”</p>
  <p class="model">Battle with Orbit ${o}'s mission questions. Each right answer is a hit (it has ${7+o} HP); each miss costs a shield (you have 4). Losing costs nothing: train and come back.</p>
  ${won?'<p class="reward">Beaten! Battle again any time for practice.</p>':''}${!orbitOpen(o)?`<p class="try">Opens after you beat the Orbit ${o-1} boss.</p>`:!open?`<p class="try">Finish ${p.need-p.done} more of this orbit's experiments or lessons first (${p.done} of ${p.need} needed).</p>`:''}
- <div class="lxbtns">${window.SQC_ARENA?`<button class="act" data-lx="arena" ${open||won?'':'disabled'}>⚔ Battle in 3D!</button>`:''}<button class="act ${window.SQC_ARENA?'alt':''}" data-lx="bossgo" ${open||won?'':'disabled'}>${window.SQC_ARENA?'Classic battle':'⚔ Battle!'}</button><button class="act alt" data-lx="atlas">📘 This orbit's lessons</button></div>`;}
+ <div class="lxbtns">${window.SQC_ARENA?`<button class="act" data-lx="arena" ${open||won?'':'disabled'}>⚔ Battle in 3D!<span class="sronly"> (you move around by sight; the Classic battle has the same questions and works with a screen reader)</span></button>`:''}<button class="act ${window.SQC_ARENA?'alt':''}" data-lx="bossgo" ${open||won?'':'disabled'}>${window.SQC_ARENA?'Classic battle':'⚔ Battle!'}</button><button class="act alt" data-lx="atlas">📘 This orbit's lessons</button></div>`;}
 function startBossBattle(o){const qs=shuf(CUR.bank.filter(q=>q.id.split('-')[0]===String(o)).slice());LX.view='boss';LX.o=o;LX.boss={hp:7+o,max:7+o,sh:4,maxSh:4,hq:0,hBonus:0,streak:0,best:0,correct:0,learnedNow:0,msg:'',paid:false};
  LX.q={mode:'boss',qs,i:0,res:[],pick:null,opts:shuf([qs[0].a,...qs[0].w]),shownAt:performance.now()};lxRender();}
 function bossAnswer(ok){const Bt=LX.boss;if(ok){Bt.hp--;const st=BOSS3D[LX.o];if(st)st.hit=1;}else Bt.sh--;}
-function finishBossBattle(){const o=LX.o,Bt=LX.boss,Bd=LEG.bosses[o],win=Bt.hp<=0,first=win&&!SAVE.beaten.includes(o),res={win,first,rewards:[]};LX.m=Bt;const hb=bankMission(true);if(hb)res.rewards.push(`⚛ +${hb} Hydrogen`);if(win&&!first){SAVE.dust+=150;$('#dust').textContent=SAVE.dust;persist();res.rewards.push('+150 ✦ rematch bonus');}
+function finishBossBattle(){const o=LX.o,Bt=LX.boss,Bd=LEG.bosses[o],win=Bt.hp<=0,first=win&&!SAVE.beaten.includes(o),res={win,first,rewards:[]};LX.m=Bt;const hb=bankMission(true);if(hb)res.rewards.push(`⚛ +${hb} Hydrogen`);if(win&&!first){const d=today(),rm=SAVE.rematch||(SAVE.rematch={});if(rm[o]!==d){rm[o]=d;SAVE.dust+=150;$('#dust').textContent=SAVE.dust;res.rewards.push('+150 ✦ rematch bonus (once a day for each boss)');}persist();}
  if(first){buzz('win');SAVE.beaten.push(o);SAVE.dust+=300;res.rewards.push('+300 ✦ victory bonus');const nx=EGG_KEYS.find(k=>LEG.eggs[k].orbit===o+1);
   if(nx){SAVE.free[nx]=(SAVE.free[nx]||0)+1;res.rewards.push(`Orbit ${o+1} is open, and you got a free ${LEG.eggs[nx].name}!`);}
   else{SAVE.free.phd=(SAVE.free.phd||0)+2;res.rewards.push('2 free PhD Eggs!');}
@@ -161,8 +161,8 @@ function buildFusionCore(W,x,z){FC.W=W;FC.x=x;FC.z=z;const g=new T.Group();g.pos
  FC.core=g;FC.glowS=glow(0xffd76a,2.4,.15);FC.glowS.position.set(0,1.9,0);g.add(FC.glowS);
  FC.orbs=Array.from({length:12},()=>{const m=mesh(new T.SphereGeometry(.13,10,8),TM({color:0xffffff,emissive:0xffffff,emissiveIntensity:.3}),0,1.9,0,g);m.visible=false;return m;});
  const hd=label('⚛ Fusion Core',{h:.5,border:'#ffd76a'});hd.position.set(0,4.2,0);g.add(hd);
- const ctl=[['Element',()=>`Element to load: ${ELS[FC.sel].name} (${ELS[FC.sel].k}) · you have ${SAVE.el[ELS[FC.sel].k]||0} (USE to change)`,()=>{FC.sel=(FC.sel+1)%ELS.length;SFX.lever();}],
-  ['Load',()=>`Load 1 ${ELS[FC.sel].name} into the chamber (have ${SAVE.el[ELS[FC.sel].k]||0})`,()=>fcLoad()],
+ const ctl=[['Element',()=>`Element to load: ${ELS[FC.sel].name} (${ELS[FC.sel].k}) · you have ${fcHave(ELS[FC.sel].k)} (USE to change)`,()=>{FC.sel=(FC.sel+1)%ELS.length;SFX.lever();}],
+  ['Load',()=>`Load 1 ${ELS[FC.sel].name} into the chamber (have ${fcHave(ELS[FC.sel].k)})`,()=>fcLoad()],
   ['Empty',()=>`Empty the chamber (${fcCount()} inside go back to you)`,()=>fcEmpty(true)],
   ['FUSE',()=>`FUSE! (chamber: ${fcText()||'empty'})`,()=>fcFuse()]];
  ctl.forEach(([n,lab,act],i)=>{const ox=(i-1.5)*1.3;mesh(new T.CylinderGeometry(.12,.18,1.35,10),mat(0x2a1f66),ox,.68,2.75,g);
@@ -172,14 +172,19 @@ function buildFusionCore(W,x,z){FC.W=W;FC.x=x;FC.z=z;const g=new T.Group();g.pos
  W.anim.push(t=>{let k=0;for(const [el,n] of Object.entries(FC.chamber))for(let j=0;j<n&&k<12;j++,k++){const o=FC.orbs[k],a=t*(1.5+k*.1)+k*2.1,r=.25+.45*((k*.37)%1);o.visible=true;o.position.set(Math.cos(a)*r,1.9+Math.sin(a*1.3)*.3,Math.sin(a)*r);}
   for(;k<12;k++)FC.orbs[k].visible=false;if(FC.flash>0){FC.flash-=.016;FC.glowS.material.opacity=.15+FC.flash*1.2;FC.glowS.scale.setScalar(2.4+FC.flash*6);}else{FC.glowS.material.opacity=.15;FC.glowS.scale.setScalar(2.4);}});}
 const fcCount=()=>Object.values(FC.chamber).reduce((a,b)=>a+b,0);
+/* GREV P-05: nuclei in the chamber are only set aside, not spent: SAVE.el keeps them until FUSE succeeds, so closing the
+   tab, reloading or switching player never loses them. fcHave is what is left to load. */
+const fcHave=k=>Math.max(0,(SAVE.el[k]||0)-(FC.chamber[k]||0));
 const fcText=()=>Object.entries(FC.chamber).filter(([k,n])=>n).map(([k,n])=>`${n} ${ELK[k].name}`).join(' + ');
 function fcPaint(){if(!FC.orbs)return;let k=0;for(const [el,n] of Object.entries(FC.chamber)){const c=new T.Color(ELK[el].body[0]);for(let j=0;j<n&&k<12;j++,k++){FC.orbs[k].material=FC.orbs[k].material.clone();FC.orbs[k].material.color.copy(c);FC.orbs[k].material.emissive.copy(c);}}}
-function fcLoad(){const e=ELS[FC.sel];if((SAVE.el[e.k]||0)<1){toast(`You have no ${e.name}. ${e.k==='H'?'Fly a mission at any Mission Control to earn Hydrogen.':'Fuse lighter elements to make it.'}`,5200);SFX.fizzle();return;}
- if(fcCount()>=12){toast('The chamber is full.',3000);return;}SAVE.el[e.k]--;FC.chamber[e.k]=(FC.chamber[e.k]||0)+1;persist();fcPaint();SFX.gas();}
-function fcEmpty(say){let n=0;for(const [k,c] of Object.entries(FC.chamber)){SAVE.el[k]=(SAVE.el[k]||0)+c;n+=c;}FC.chamber={};persist();fcPaint();if(say&&n)toast(`${n} nuclei went back to your elements.`,3000);}
+function fcLoad(){const e=ELS[FC.sel];if(fcHave(e.k)<1){toast(`You have no ${e.name}. ${e.k==='H'?'Fly a mission at any Mission Control to earn Hydrogen.':'Fuse lighter elements to make it.'}`,5200);SFX.fizzle();return;}
+ if(fcCount()>=12){toast('The chamber is full.',3000);return;}FC.chamber[e.k]=(FC.chamber[e.k]||0)+1;fcPaint();SFX.gas();}
+function fcEmpty(say){const n=fcCount();FC.chamber={};fcPaint();if(say&&n)toast(`${n} nuclei went back to your elements.`,3000);}
 function fcFuse(){const ch=Object.fromEntries(Object.entries(FC.chamber).filter(([k,n])=>n));const key=o=>Object.entries(o).sort().map(([k,n])=>k+n).join(',');
  const ri=RECIPES.findIndex(r=>key(r.from)===key(ch));
  if(ri<0){const n=fcCount();fcEmpty(false);SFX.fizzle();toast(n?`Nothing fused, so everything went back to you. ${fcHint(ch)}`:'Load some nuclei first: pick an element, then Load.',6500);return false;}
+ if(Object.entries(ch).some(([k,n])=>(SAVE.el[k]||0)<n)){fcEmpty(false);SFX.fizzle();toast('Your elements changed, so the chamber was emptied. Load it again.',5000);return false;}
+ for(const [k,n] of Object.entries(ch))SAVE.el[k]=(SAVE.el[k]||0)-n;
  const r=RECIPES[ri],isNew=!SAVE.elSeen[r.to],first=!SAVE.recipes.includes(ri);FC.chamber={};fcPaint();SAVE.el[r.to]=(SAVE.el[r.to]||0)+1;SAVE.elSeen[r.to]=1;if(first)SAVE.recipes.push(ri);SAVE.stats.fusions=(SAVE.stats.fusions||0)+1;persist();
  FC.flash=1;SFX.ignite();if(r.to==='NS'||r.to==='Au')SFX.hatch();LX={id:CUR.lessons.find(l=>l.id==='o2-shine').id,view:'fused',i:0,fused:{ri,isNew,first}};hideCard();$('#lx').classList.add('on');lxRender();return true;}
 function fcHint(ch){const ks=Object.keys(ch);if(ks.length===1){const k=ks[0],r=RECIPES.find(x=>Object.keys(x.from).length===1&&x.from[k]);if(r)return `Stars fuse ${ELK[k].name} in exact groups: try a different number.`;const r2=RECIPES.find(x=>x.from[k]);return r2?`${ELK[k].name} needs a partner nucleus.`:`${ELK[k].name} doesn't fuse into anything here.`;}
@@ -211,7 +216,8 @@ const NEED_PLACE={hungry:{w:'solar',x:0,z:4,r:5,where:'the Sun in the Solar Walk
  sick:{w:'research',x:0,z:20,r:6,where:'the Research Station (Orbit 8)'},stargaze:{w:'stars',x:12,z:-6,r:4.5,where:'the Night Sky Dome bench (Orbit 2)'},curious:{w:null,where:'answer a mission question right, at any Mission Control'}};
 const activePet=()=>SAVE.pets.find(p=>p.u===SAVE.active);
 let needClock=0;
-function stepNeeds(dt){const p=activePet();if(!p)return;needClock+=dt;if(p.needs.length<2&&needClock>(p.needs.length?180:90)){needClock=0;const opts=Object.keys(NEEDS).filter(n=>!p.needs.includes(n)&&(NEED_PLACE[n].w===null||WORLDS[NEED_PLACE[n].w]||ZONE_NAMES.includes(NEED_PLACE[n].w)));const n=opts[Math.floor(Math.random()*opts.length)];if(n){p.needs.push(n);persist();needChip();softToast(`🐾 ${petLabel(p)}: ${NEEDS[n].label}! Go to ${NEED_PLACE[n].where}.`,6000);}}
+function stepNeeds(dt){const p=activePet();if(!p)return;needClock+=dt;if(p.needs.length<2&&needClock>(p.needs.length?180:90)){needClock=0;const opts=Object.keys(NEEDS).filter(n=>!p.needs.includes(n)&&(NEED_PLACE[n].w===null||WORLDS[NEED_PLACE[n].w]||ZONE_NAMES.includes(NEED_PLACE[n].w)));const n=opts[Math.floor(Math.random()*opts.length)];if(n){p.needs.push(n);needChip();   /* Dec 24: not saved by itself: a window left open must not become the newest save while the game is played in another one; it goes in with the next real save */
+  softToast(`🐾 ${petLabel(p)}: ${NEEDS[n].label}! Go to ${NEED_PLACE[n].where}.`,6000);}}
  for(const n of p.needs){const pl=NEED_PLACE[n];if(pl.w&&pl.w===W.name&&Math.hypot(P.x-pl.x,P.z-pl.z)<pl.r){needDone(n);break;}}}
 function needDone(n,bonus=0){const p=activePet();if(!p||!p.needs.includes(n))return false;p.needs=p.needs.filter(x=>x!==n);p.xp=(p.xp||0)+1;const g=Math.round((25+bonus)*dustMult());SAVE.dust+=g;$('#dust').textContent=SAVE.dust;SAVE.stats.tasks=(SAVE.stats.tasks||0)+1;
  let na=p.age||0;while(na<5&&p.xp>=AGE_AT[na+1])na++;const aged=na>(p.age||0);p.age=na;persist();needChip();if(petFollower)petFollower.o.g.scale.setScalar(.8+.08*p.age);SFX.coin();
@@ -273,6 +279,9 @@ let ARX=null,arenaO=0;const ARSET={ar:{},diff:'normal'};
 const arenaOn=()=>document.body.classList.contains('in-arena');
 function arenaHost(){if(ARX||!window.SQC_ARENA)return ARX;
  const st=document.createElement('style');st.textContent=window.SQC_ARENA_CSS||'';document.head.appendChild(st);ARSET.ar=Object.assign({},SAVE.arSet||{});
+ /* GREV Z.ai H1: with the device's Reduce Motion on, the arena's Calm camera starts on until the player picks it in the
+    arena menu; that automatic 'on' is not written to the save, so turning Reduce Motion off later is honoured. */
+ const autoCalm=typeof ARSET.ar.calm!=='boolean'&&DETAIL_MOTION.matches;if(autoCalm)ARSET.ar.calm=true;
  const ALLQ={};for(let o=1;o<=8;o++)ALLQ[o]=CUR.bank.filter(q=>q.id.split('-')[0]===String(o));
  const SFXMAP={good:'coin',bad:'fizzle',boing:'jump',orb:'crystal',rare:'hatch',tap:'lever',whoosh:'launch'};
  ARX=window.SQC_ARENA({toast,esc,rnd:a=>a[Math.floor(Math.random()*a.length)],shuffle:shuf,sfx:(n)=>{const k=SFXMAP[n]||n;if(SFX[k])SFX[k]();},buzz:()=>{},musicDuck:()=>{},
@@ -281,7 +290,7 @@ function arenaHost(){if(ARX||!window.SQC_ARENA)return ARX;
   finishBoss:(win)=>{const r=ARX.R||{},o=arenaO;LX={id:CUR.lessons.find(l=>l.o===o).id,view:'boss',i:0,o,boss:{hp:win?0:1,max:7+o,sh:r.shields||0,maxSh:r.maxSh||4,hq:r.hq||0,hBonus:r.hBonus||0,streak:0,best:r.streak||0,correct:r.correct||0,learnedNow:r.learnedNow||0,msg:'',paid:false}};hideCard();$('#lx').classList.add('on');finishBossBattle();},
   recordQ:(q,ok)=>{const M={learnedNow:0,correct:0,streak:0,hq:0,hBonus:0,best:0,msg:''};questionAnswered(M,q,ok);},
   learnClear1:id=>learnClear(id),qBox:id=>(SAVE.q[id]||{}).b||0,wPick:arr=>{let tot=0;const ws=arr.map(q=>{const w=qWeight(q);tot+=w;return w;});let r=Math.random()*tot;for(let i=0;i<arr.length;i++){r-=ws[i];if(r<0)return arr[i];}return arr[arr.length-1];},
-  crewName:()=>'',captainSpec:()=>null,HUMANS:{},save:()=>{SAVE.arSet=Object.assign({},ARSET.ar);persist();},
+  crewName:()=>'',captainSpec:()=>null,HUMANS:{},save:()=>{const a=Object.assign({},ARSET.ar);if(autoCalm&&a.calm===true&&typeof (SAVE.arSet||{}).calm!=='boolean')delete a.calm;SAVE.arSet=a;persist();},
   S:{set:ARSET,name:'Captain',get q(){return SAVE.q;},get stats(){return SAVE.stats;}},ALLQ,Q2C:QOWNER,LESSON:LES,BOSSES:LEG.bosses});
  return ARX;}
 function arenaGo(o){const A=arenaHost();if(!A)return false;rideOff();if(LX)lxClose();hideCard();arenaO=o;keys.clear();A.arenaStart(o);return true;}

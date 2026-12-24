@@ -1,5 +1,5 @@
 'use strict';
-/* Squish Cosmos 3D world, part 9 of 9: players and PINs (WORLDv18), like the original game.
+/* Squish Cosmos 3D world, part 9 of 10: players and PINs (WORLDv18), like the original game.
    The parts load in order (see index.html) and share one set of names, so a name is never declared twice.
    The players list, each player's save key and the start-up choice are in 01-core.js (they must be known before the
    save loads); this part draws the "Who's playing?" screen, the PIN lock and the Player section of Settings.
@@ -92,6 +92,7 @@ function updateCurrentPlayer(change, success) {
   return player;
  }).then(player=>{
   if(player){try{sessionStorage.setItem(PSESS,PID);}catch(e){}} toast(player?success:'The player list changed. Reopen Settings and try again.',3500);
+  if(player&&LX&&LX.view==='settings')lxRender();   /* Dec 24: the list is saved a moment later, so the panel is drawn again: it went on offering "Set PIN" after a PIN was saved */
  }).catch(()=>toast('This browser would not save. Try again.',4000));
 }
 function playersAct(a){

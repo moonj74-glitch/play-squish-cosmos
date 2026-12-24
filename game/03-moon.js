@@ -1,5 +1,5 @@
 'use strict';
-/* Squish Cosmos 3D world, part 3 of 9: Moon Base gameplay: things to use and carry, the Gravity Playground, moon rocks, footprints, the Apollo Evidence Trail.
+/* Squish Cosmos 3D world, part 3 of 10: Moon Base gameplay: things to use and carry, the Gravity Playground, moon rocks, footprints, the Apollo Evidence Trail.
    The parts load in order (see index.html) and share one set of names, so a name is never declared twice. */
 /* ================= WORLDv3: Moon Base gameplay expansion ================= */
 /* ---------- usable things: reach from the object's edge, facing wins, clear cues ---------- */

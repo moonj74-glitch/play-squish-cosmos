@@ -1,5 +1,5 @@
 'use strict';
-/* Squish Cosmos 3D world, part 2 of 9: textures, starlight, rockets, the neighbourhood, the Star Nursery and Star Forge, result cards, toasts, the Moon Base.
+/* Squish Cosmos 3D world, part 2 of 10: textures, starlight, rockets, the neighbourhood, the Star Nursery and Star Forge, result cards, toasts, the Moon Base.
    The parts load in order (see index.html) and share one set of names, so a name is never declared twice. */
 /* ---------- textures ---------- */
 function softTex(base,blobs,dots,size=256){const c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,size,size);let sd=7;const r=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
@@ -371,7 +371,7 @@ $('#card').addEventListener('click',e=>{if(e.target.closest('[data-c=close]'))hi
 /* ---------- toast and hints ---------- */
 // a hint that never covers another message: it waits until nothing else is showing (and gives up after a while)
 function softToast(t,ms,done,tries=0){setTimeout(()=>{if($('#toast').classList.contains('on')||LX||busy){if(tries<12)softToast(t,ms,done,tries+1);return;}toast(t,ms);if(done)done();},tries?2500:3000);}
-let toastTimer=0;function toastPlace(){const bc=$('#benchCard');$('#toast').style.top=bc.classList.contains('on')?Math.round(bc.getBoundingClientRect().bottom+8)+'px':'';}   // a message sits under the station card, never behind it
+let toastTimer=0;function toastPlace(){const bc=$('#benchCard'),ob=$('#obs'),up=bc.classList.contains('on')?bc:ob&&ob.classList.contains('on')?ob:null;$('#toast').style.top=up?Math.round(up.getBoundingClientRect().bottom+8)+'px':'';}   // a message sits under the station card, never behind it
 function toast(t,ms=3800){const el=$('#toast');el.textContent=t;toastPlace();el.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('on'),ms);}
 let hintOn=false;function hint(on){hintOn=on;}
 
