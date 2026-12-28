@@ -192,9 +192,10 @@ function animate(dt,t){
  for(const sp of W.sparkles)if(!sp.got){sp.st.rotation.y+=dt*2.5;sp.g.position.y=sp.y+Math.sin(t*2.6+sp.id)*.15;}
  for(const a of W.anim)a(t);
  // prompt
- const pr=$('#prompt');if(near&&!busy){const lb=near.label();pr.innerHTML=`<kbd>E</kbd>${esc(lb)}`;pr.style.display='block';pr.style.borderColor=near.ok()?'var(--mint)':'#9aa3c2';$('#bUse').classList.toggle('ready',near.ok());}
- else{pr.style.display='none';$('#bUse').classList.remove('ready');}}
+ const pr=$('#prompt');if(near&&!busy){const lb=near.label();if(lb!==promptLast){promptLast=lb;pr.innerHTML=`<kbd>E</kbd>${esc(lb)}`;}pr.style.display='block';pr.style.borderColor=near.ok()?'var(--mint)':'#9aa3c2';$('#bUse').classList.toggle('ready',near.ok());}
+ else{promptLast='';pr.style.display='none';$('#bUse').classList.remove('ready');}}
 
+let promptLast=''; // the prompt is read aloud, so it is written only when its words change
 /* ---------- performance: measured, and the render size adapts if frames are slow ---------- */
 const PF={n:0,sum:0,avg:16.7,slow:0,fps:60,hist:[],good:0},QMIN=.5;
 function perfTrack(ms){PF.hist.push(ms);if(PF.hist.length>120)PF.hist.shift();PF.avg=PF.hist.reduce((a,b)=>a+b,0)/PF.hist.length;PF.fps=1000/PF.avg;
@@ -252,7 +253,6 @@ function critNear(r){if(!W.crit)return null;let best=null,bd=r;for(const k of W.
    day counts the starting Solar Egg as that day's gift. Pet chat: the original game's lines; now and then Moon Mochi says
    hi and your pet answers with a real space fact, and tapping a pet makes it say one. Backups (original rule): with 3+ pets
    or a boss beaten and no Save Code copied in 14 days, a reminder at most every 5 days. */
-function today(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
 function bestEgg(){let e='solar';for(const k of EGG_KEYS)if(orbitOpen(LEG.eggs[k].orbit))e=k;return e;}
 const GAP0=SAVE.seenAt||0;   // when this player last opened the world (before this visit)
 /* GREV r3 (Vibe C5): the day still turns at local midnight (the original rule), but a date that goes back by a day
@@ -275,12 +275,6 @@ function a2hsTip(){if(SAVE.a2hsTip||!isIOS()||isStandalone())return false;SAVE.a
  softToast('📱 Tip: in Safari tap Share, then Add to Home Screen, to play full screen. The Home Screen app keeps its own progress: see ⚙ Settings.',8000);return true;}
 /* vibration: the original game's patterns; iPhone Safari has no vibrate(), so flipping a hidden native switch gives one
    light tap (iOS 18 or newer, only during a tap) */
-/* GREV r3 (Vibe C7): which way to vibrate is decided once, and the hidden switch is made once and reused */
-let BUZ_V=null,BUZ_SW=null;
-function buzz(k){if(SAVE.hapOff)return;const p=(LEG.hap||{})[k];if(!p)return;if(TEST)(window.__bz=window.__bz||[]).push(k);
- if(BUZ_V===null)BUZ_V=typeof navigator.vibrate==='function';
- try{if(BUZ_V){navigator.vibrate(p);return;}}catch(e){}
- try{if(!BUZ_SW||!BUZ_SW.isConnected){const l=document.createElement('label'),i=document.createElement('input');l.style.display='none';l.setAttribute('aria-hidden','true');i.type='checkbox';i.tabIndex=-1;i.setAttribute('switch','');l.appendChild(i);document.head.appendChild(l);BUZ_SW=l;}BUZ_SW.click();}catch(e){}}
 for(const [k,h] of [['crystal','good'],['fizzle','bad'],['hatch','reveal'],['squish','good'],['crack','crack'],['mount','good']]){const f=SFX[k];if(f)SFX[k]=(...a)=>{f(...a);buzz(h);};}
 /* pet chat */
 const CHAT={on:null,cd:TEST?Infinity:50,tapAt:-99},chatV=new T.Vector3();

@@ -294,3 +294,11 @@ function arenaHost(){if(ARX||!window.SQC_ARENA)return ARX;
   S:{set:ARSET,name:'Captain',get q(){return SAVE.q;},get stats(){return SAVE.stats;}},ALLQ,Q2C:QOWNER,LESSON:LES,BOSSES:LEG.bosses});
  return ARX;}
 function arenaGo(o){const A=arenaHost();if(!A)return false;rideOff();if(LX)lxClose();hideCard();arenaO=o;keys.clear();A.arenaStart(o);return true;}
+// the date and the vibration, here because closing a finished boss battle needs them (moved from part 08, unchanged)
+function today(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+/* GREV r3 (Vibe C7): which way to vibrate is decided once, and the hidden switch is made once and reused */
+let BUZ_V=null,BUZ_SW=null;
+function buzz(k){if(SAVE.hapOff)return;const p=(LEG.hap||{})[k];if(!p)return;if(TEST)(window.__bz=window.__bz||[]).push(k);
+ if(BUZ_V===null)BUZ_V=typeof navigator.vibrate==='function';
+ try{if(BUZ_V){navigator.vibrate(p);return;}}catch(e){}
+ try{if(!BUZ_SW||!BUZ_SW.isConnected){const l=document.createElement('label'),i=document.createElement('input');l.style.display='none';l.setAttribute('aria-hidden','true');i.type='checkbox';i.tabIndex=-1;i.setAttribute('switch','');l.appendChild(i);document.head.appendChild(l);BUZ_SW=l;}BUZ_SW.click();}catch(e){}}
