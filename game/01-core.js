@@ -104,6 +104,11 @@ function cleanSave(r){const SAVE=freshSave();cleanErr=null;if(!r||typeof r!=='ob
 /* REPAIR1: a stored save that can't be read or cleaned is never overwritten: its text is first copied to <its key>.damaged.
    If even that copy can't be written, saving stays off for this visit so the stored save is left exactly as it was. */
 const DMG=SKEY+'.damaged';let saveOff=false,saveFailN=0,loadNote='';
+/* Dec 28 (Perplexity job 18, tried in a browser by the PC seat): cleanSave keeps only ids it finds in the lesson list and the creature list. When one of
+   those files did not load, it would drop every lesson or pet, and the next save would store that. So nothing is stored, exported or restored on such a
+   visit: the save on this device stays exactly as it is, and the player is asked to reload. */
+const PARTS_MISSING=!(window.SQC_CURRICULUM&&(SQC_CURRICULUM.lessons||[]).length&&window.SQC_LEGACY&&(SQC_LEGACY.creatures||[]).length);
+if(PARTS_MISSING){saveOff=true;loadNote='parts';setTimeout(saveWarn,0);}
 if(!GATE){let blocked=false;try{saveBase=localStorage.getItem(SKEY);}catch(e){blocked=true;saveOff=true;loadNote='blocked';}
  if(!blocked&&!FRESH&&saveBase){try{const r=JSON.parse(saveBase);if(!r||typeof r!=='object'||Array.isArray(r))throw new Error('not a save');SAVE=cleanSave(r);if(cleanErr)throw cleanErr;}
   catch(e){try{const old=localStorage.getItem(DMG);if(old!==null&&old!==saveBase)localStorage.setItem(DMG+'.'+Date.now(),old);localStorage.setItem(DMG,saveBase);if(localStorage.getItem(DMG)!==saveBase)throw new Error('not kept');loadNote='damaged';}catch(e2){saveOff=true;loadNote='damaged-kept';}}}}
@@ -152,12 +157,14 @@ function persist() {
 /* GREV P-06: when this browser refuses to save (storage full, private mode, storage blocked), say so once per session
    in a banner that stays until it is closed, instead of failing silently. */
 let saveWarned=false;
+const PARTS_TEXT='Part of the game did not load, so nothing is saved on this visit. Your earlier progress is safe. Reload the page to play on.';
 /* GREV r3 (Vibe C3): when the reason is a full storage quota, the banner says so */
 function saveWarn(err){if(saveWarned)return;saveWarned=true;try{const el=document.getElementById('saveWarn');if(!el)return;
+ if(PARTS_MISSING){el.querySelector('span').textContent=PARTS_TEXT;const r=document.createElement('button');r.className='rl';r.textContent='Reload';r.addEventListener('click',()=>location.reload());el.querySelector('button').replaceWith(r);/* only Reload: what is played now would be lost */}
  const full=err&&(err.name==='QuotaExceededError'||err.name==='NS_ERROR_DOM_QUOTA_REACHED'||err.code===22||err.code===1014),sp=el.querySelector('span');
  if(full&&sp)sp.textContent="This device's storage for the game is full, so progress isn't saving. Open ☰ ⚙ Settings → Make a Save Code to keep your progress.";
  el.classList.add('on');
- const b=el.querySelector('button');if(b)b.addEventListener('click',()=>el.classList.remove('on'),{once:true});}catch(e){}}
+ const b=el.querySelector('button:not(.rl)');if(b)b.addEventListener('click',()=>el.classList.remove('on'),{once:true});}catch(e){}}
 
 /* ---------- sound (tiny synth; starts on the first tap or key) ---------- */
 let AC=null,BEAT_T=0,BEAT_S=0;   /* BEAT_*: the Music Studio's space beat */

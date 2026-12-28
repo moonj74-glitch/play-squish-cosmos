@@ -63,7 +63,7 @@ function updateFade(dt){const tgt=new T.Vector3(P.x,P.y+.9,P.z);tmpV.copy(camera
 /* ---------- input ---------- */
 const keys=new Set();let jumpHeld=false,usePressed=false;
 const stick={id:null,x:0,y:0,ox:0,oy:0};const look=new Map();let pinch0=0,zoom0=1;
-if(loadNote)setTimeout(()=>toast(loadNote==='blocked'?"This browser is blocking saves, so progress won't be kept. Make a Save Code in ⚙ Settings to keep a copy.":"Your earlier world save couldn't be read, so an untouched copy was kept. Ask for help in ⚙ Settings → Having a problem?",7000),1500);
+if(loadNote&&loadNote!=='parts')setTimeout(()=>toast(loadNote==='blocked'?"This browser is blocking saves, so progress won't be kept. Make a Save Code in ⚙ Settings to keep a copy.":"Your earlier world save couldn't be read, so an untouched copy was kept. Ask for help in ⚙ Settings → Having a problem?",7000),1500);
 /* REPAIR3 (Dec 6): game keys never act while you type in a box (the Save Code box, a name or PIN, a number box, a slider) or hold Ctrl/Cmd/Alt.
    Escape in a box only leaves the box, so a half-typed Save Code is never thrown away. */
 const typingIn=t=>!!t&&(t.isContentEditable||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||(t.tagName==='INPUT'&&!/^(button|submit|reset|checkbox|radio|color|file|image)$/i.test(t.type||'')));

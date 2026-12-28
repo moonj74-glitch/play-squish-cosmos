@@ -1,7 +1,7 @@
 /* Squish Cosmos 3D world: offline support. Network first (so a new upload is used as soon as it is reachable); when the
    network is gone, the last copy of each file is used. Only this folder's own files are cached; nothing else is touched. */
 const HERE = new URL('./', self.location).pathname; // two public copies can share one website (and its list of stored copies): the folder is part of the name
-const CACHE = 'sqc-world-v20-5' + HERE;
+const CACHE = 'sqc-world-v20-6' + HERE;
 const FILES = ['./', 'index.html', 'world.css', 'game/01-core.js', 'game/02-scenery.js', 'game/03-moon.js', 'game/04-zones.js', 'game/05-progress.js', 'game/06-learn.js', 'game/07-home.js', 'game/08-loop.js', 'game/09-players.js', 'game/10-tours.js', 'three.min.js', 'curriculum.js', 'legacy.js', 'from2d.js', 'benches.js', 'arena.js', 'speech.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 /* GREV r3 (Vibe C2): lessons.js (1.2 MB of lesson pictures and labs) is not downloaded at install; the page loads it the
    first time a lesson is read, and the fetch handler below keeps that copy for offline use. Every other file is loaded
@@ -24,6 +24,6 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(new Promise((resolve) => {
     let done = false; const give = (r) => { if (!done && r) { done = true; resolve(r); } };
     const timer = setTimeout(() => { saved().then(give, () => {}); }, 2500);
-    net.then((r) => { clearTimeout(timer); /* a busy or broken website (500 and up): the saved copy, if there is one */ if (r.status >= 500) saved().then((c) => give(c || r), () => give(r)); else give(r); }, () => { clearTimeout(timer); saved().then((r) => { if (!done) { done = true; resolve(r || Response.error()); } }, () => { if (!done) { done = true; resolve(Response.error()); } }); });
+    net.then((r) => { clearTimeout(timer); /* a busy or broken website (500 and up), or one that has lost a file for a moment (404): the saved copy, if there is one */ if (r.status >= 400) saved().then((c) => give(c || r), () => give(r)); else give(r); }, () => { clearTimeout(timer); saved().then((r) => { if (!done) { done = true; resolve(r || Response.error()); } }, () => { if (!done) { done = true; resolve(Response.error()); } }); });
   }));
 });

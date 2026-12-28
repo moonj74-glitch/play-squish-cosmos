@@ -293,7 +293,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){musicStop(
 // Save Codes: the whole world save as text, to move between browsers (Safari and the Home Screen app keep separate storage)
 const SC_PREFIX='SQW1:';
 function makeSaveCode(){const j=JSON.stringify(SAVE);return SC_PREFIX+btoa(unescape(encodeURIComponent(j)));}
-function readSaveCode(t){t=String(t||'').replace(/\s+/g,'');if(!t.startsWith(SC_PREFIX)){const s2=window.SQC_FROM2D&&SQC_FROM2D.decodeCode(t,atob);if(s2)return from2dCheck(s2);return {err:'That is not a Squish Cosmos world Save Code (it should start with SQW1:).'};}if(t.length>3e6)return {err:'That code is too long.'};
+function readSaveCode(t){if(PARTS_MISSING)return {err:PARTS_TEXT};t=String(t||'').replace(/\s+/g,'');if(!t.startsWith(SC_PREFIX)){const s2=window.SQC_FROM2D&&SQC_FROM2D.decodeCode(t,atob);if(s2)return from2dCheck(s2);return {err:'That is not a Squish Cosmos world Save Code (it should start with SQW1:).'};}if(t.length>3e6)return {err:'That code is too long.'};
  let o;try{o=JSON.parse(decodeURIComponent(escape(atob(t.slice(SC_PREFIX.length)))));}catch(e){return {err:'That code is damaged or incomplete. Copy the whole code and try again.'};}
  if(!o||typeof o!=='object'||Array.isArray(o)||!('dust' in o))return {err:'That code does not hold a world save.'};
  /* REPAIR2 (Dec 6): a code is cleaned by the same rules as a stored save before anything is shown or restored; the summary counts only what will really be kept */
@@ -302,7 +302,7 @@ function readSaveCode(t){t=String(t||'').replace(/\s+/g,'');if(!t.startsWith(SC_
  return {o,clean:c,left,sum:`${c.dust} ✦, ${c.pets.length} pets, ${n(c.learn)} lessons started, ${c.beaten.length} bosses beaten`};}
 /* FROM2D (Dec 11, 2026; the 3D world becomes the main game): a player's progress from the 2D game, checked by the same cleaning
    rules before anything is shown or restored. The 2D game's sqc2.* saves are only read, never written (from2d.js). */
-function from2dCheck(state){const F=window.SQC_FROM2D;if(!F)return {err:'The copy-over tool did not load. Reload the page and try again.'};
+function from2dCheck(state){if(PARTS_MISSING)return {err:PARTS_TEXT};const F=window.SQC_FROM2D;if(!F)return {err:'The copy-over tool did not load. Reload the page and try again.'};
  const w=F.toWorld(state,Date.now());if(!w)return {err:'That save has no 2D game progress in it.'};const c=cleanSave(w);if(cleanErr)return {err:'That 2D save holds values this world can\'t use, so it can\'t be brought over. Nothing was changed.'};
  const n=(v)=>Array.isArray(v)?v.length:v&&typeof v==='object'?Object.keys(v).length:0,left=n(w.pets)>c.pets.length||n(w.learn)>n(c.learn)||n(w.cr)>n(c.cr);
  return {o:w,clean:c,left,from2d:F.leftBehind(state),sum:`${c.dust} ✦, ${c.pets.length} pets, ${n(c.learn)} lessons started, ${c.beaten.length} bosses beaten (from the 2D game)`};}
@@ -323,7 +323,7 @@ function from2dPick(id,pin){const p=from2dPlayers().find(x=>x.id===id);if(!p)ret
 function from2dShow(r){LX.set=Object.assign(LX.set||{},{f2dPin:r.pin||null,err:r.err||null,sum:r.sum||null,obj:r.clean||null,left:!!r.left,f2dLeft:r.from2d||null});}
 const BAK=SKEY+'.bak';
 function replacePlayerSave(nextText, undo=false) {
-  if (GATE || saveReloadPending) return false;
+  if (GATE || saveReloadPending || PARTS_MISSING) return false;
   let current, previousBackup, wroteBackup = false;
   try {
     current = localStorage.getItem(SKEY);
