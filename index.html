@@ -42,7 +42,9 @@
 <div id="tour" role="region" aria-label="Tour" aria-live="polite"></div>
 <div id="chat" aria-live="polite"></div>
 <div id="flash" aria-hidden="true"></div>
-<div id="boot" aria-live="polite">Loading the cosmos…</div>
+<div id="boot" aria-live="polite" style="position:fixed;inset:0;z-index:9999;background:#140e38;color:white;pointer-events:auto">
+ <span>Loading the cosmos… If loading stops, <a style="color:white" href="">Reload</a>.</span>
+</div>
 <div id="nogl" role="alertdialog" aria-label="3D graphics unavailable"><div><b>Your browser can't draw the 3D world.</b><br>Your saved progress is safe on this device.<br>Try reloading, turning off Lockdown Mode for this site,<br>or opening the game in an up-to-date Safari or Chrome.<br><button onclick="location.reload()">Reload</button></div></div>
 <div id="ctxlost" role="alertdialog" aria-label="Graphics paused"><div><b>The graphics paused.</b><br>Your progress is saved.<br><button id="ctxReload">Tap to reload</button></div></div>
 <div id="card" role="dialog" aria-live="polite"></div>
@@ -92,4 +94,3 @@
 <script src="game/10-tours.js"></script>
 </body>
 </html>
-

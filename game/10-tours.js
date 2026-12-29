@@ -6,7 +6,7 @@
 const TOUR_KEY='sqcw1.tour.'+PID;
 function tourRead(){try{const o=JSON.parse(localStorage.getItem(TOUR_KEY));return o&&typeof o==='object'&&!Array.isArray(o)?o:{};}catch(_){return {};}}
 const TOUR={auto:!TEST||/tour/.test(location.hash),seen:tourRead(),k:null,i:-1,want:null};
-function tourMark(k,v){if(v)TOUR.seen[k]=1;else delete TOUR.seen[k];if(GATE)return;try{localStorage.setItem(TOUR_KEY,JSON.stringify(TOUR.seen));}catch(_){}}
+function tourMark(k,v){if(v)TOUR.seen[k]=1;else delete TOUR.seen[k];if(GATE||PARTS_MISSING)return;try{localStorage.setItem(TOUR_KEY,JSON.stringify(TOUR.seen));}catch(_){}}
 const TOURS={
  map:{title:'Welcome to the world map',offer:'New here? A quick look at how to get around (4 short tips).',steps:[
   ()=>({t:'Walk and look',x:TOUCH?'Drag on the left side of the screen to walk. Drag on the right side to turn the camera; pinch to zoom.':'W A S D or the arrow keys walk. Drag the mouse (or press , and .) to turn the camera; the mouse wheel zooms.'}),
@@ -43,7 +43,7 @@ function tourRender(){const T=TOURS[TOUR.k],c=$('#tour');let h;
  if(TOUR.i<0)h=`<b id="tourT">${T.title}</b><p>${T.offer} You can replay it any time from Help.</p><div class="tb"><button data-tour="go">Show me</button><button data-tour="no" class="alt">Not now</button></div>${TOUCH?'':'<small>T: show me · Esc: not now</small>'}`;
  else{const s=T.steps[TOUR.i](),last=TOUR.i===T.steps.length-1;h=`<b id="tourT">${s.t}</b> <small>${TOUR.i+1} of ${T.steps.length}</small><p>${s.x}</p><div class="tb"><button data-tour="next">${last?'Done ✓':'Next ▶'}</button>${last?'':'<button data-tour="no" class="alt">Skip</button>'}</div>`;}
  c.innerHTML=h;c.classList.add('on');tourHL();if(TOUR.i>=0)c.querySelector('[data-tour="next"]').focus({preventScroll:true});else tourPlace();}
-function tourGo(){tourMark(TOUR.k,true);TOUR.i=0;tourRender();}
+function tourGo(){stopControls();tourMark(TOUR.k,true);TOUR.i=0;tourRender();}
 function tourHide(){const c=$('#tour'),had=c.contains(document.activeElement);TOUR.k=null;TOUR.i=-1;tourHL();c.classList.remove('on','top');c.innerHTML='';
  if(had){const f=LX?$('#lxBox .act'):canvas;if(f)f.focus({preventScroll:true});}}
 function tourEnd(){if(TOUR.k)tourMark(TOUR.k,true);tourHide();}
@@ -52,7 +52,7 @@ function tourNext(){if(++TOUR.i>=TOURS[TOUR.k].steps.length)tourEnd();else tourR
 function tourKey(e){if(!TOUR.k)return false;if(e.key==='Escape'){tourEnd();return true;}if(TOUR.i<0&&e.code==='KeyT'&&!e.repeat){tourGo();return true;}return false;}
 $('#tour').addEventListener('click',e=>{const b=e.target.closest('[data-tour]');if(!b||!TOUR.k)return;audio();const a=b.dataset.tour;if(a==='go')tourGo();else if(a==='next')tourNext();else tourEnd();});
 const TOUR_LATER={map:"The map tour will start when you're back on the main map.",bench:'The station tour will start at the next experiment station.',lesson:'The lesson tour will start the next time you open a lesson.'};
-$('#help').addEventListener('click',e=>{const b=e.target.closest('[data-replay]');if(!b)return;const k=b.dataset.replay;$('#help').classList.remove('on');tourHide();TOUR.want=k;tourTick();if(TOUR.want===k)toast(TOUR_LATER[k],4200);});
+$('#help').addEventListener('click',e=>{const b=e.target.closest('[data-replay]');if(!b)return;const k=b.dataset.replay;closeHelp();tourHide();TOUR.want=k;tourTick();if(TOUR.want===k)toast(TOUR_LATER[k],4200);});
 if(TEST)Object.assign(window.__w,{TOUR,TOURS,tourTick,tourHide,tourOk,TOUR_KEY});
 FRAME_HOOKS.push(tourTick); /* offers, hides and re-highlights the tours every frame */
 addEventListener('keydown',e=>{if(!PLX.view&&tourKey(e)){e.preventDefault();e.stopImmediatePropagation();}},true); /* capture: runs before the game's own keys, so Esc closes the tour, not the lesson */

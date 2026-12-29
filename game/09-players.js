@@ -21,7 +21,7 @@ function pinAttempt(id,v){const key='sqcw1.pinThrottle.'+id,now=Date.now();let r
 function playerSummary(id){let r=null;try{r=JSON.parse(localStorage.getItem(playerKey(id))||'null');}catch(e){}
  if(!r||typeof r!=='object')return 'Not started yet';const n=Array.isArray(r.pets)?r.pets.length:0,b=Array.isArray(r.beaten)?r.beaten.length:0;
  return `${n} pet${n===1?'':'s'} · ${Math.max(0,Math.floor(+r.dust||0))} ✦${b?` · ${b} boss${b===1?'':'es'} beaten`:''}`;}
-function plShow(view,id){PLX.view=view;PLX.id=id||null;PLX.err='';hideCard();$('#help').classList.remove('on');$('#pl').classList.add('on');plRender();}
+function plShow(view,id){stopControls();PLX.view=view;PLX.id=id||null;PLX.err='';hideCard();$('#help').classList.remove('on');$('#pl').classList.add('on');plRender();}
 function plHide(){PLX.view=null;$('#pl').classList.remove('on');try{canvas.focus({preventScroll:true});}catch(e){}}
 function plRender(){const box=$('#plBox'),back=!GATE;let h='';
  if(PLX.view==='pick'){h=`<div class="eyebrow">Squish Cosmos World</div><h2 id="plT">Who's playing?</h2><div class="plgrid">${PL.list.map(p=>`<button class="plcard" data-pl="pick" data-id="${p.id}"${!GATE&&p.id===PID?' aria-current="true"':''}><span class="nm">${p.pin?'🔒 ':''}${esc(p.name)}</span><span class="ct">${!GATE&&p.id===PID?'Playing now · ':''}${esc(playerSummary(p.id))}</span></button>`).join('')}${PL.list.length<PMAX?'<button class="plcard new" data-pl="new"><span class="nm">＋ New player</span><span class="ct">Start fresh</span></button>':''}</div>

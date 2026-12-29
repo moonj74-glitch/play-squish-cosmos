@@ -23,12 +23,12 @@ function guideStep(){
 function guideSpot(g){
  if(g.k==='egg'){const it=WORLDS.outdoor.items.find(i=>i.id===g.item);return it&&{x:it.x,z:it.z};}
  if(g.k==='boss'){const b=BOSS3D[g.o];return b?{x:b.x,z:b.z}:{x:0,z:g.o===1?-16:-27};}
- if(g.k==='stn'){const st=STN[g.id];if(BDEF[g.id]&&st.slot!=null){const [bx,bz]=SLOTS[st.slot];return {x:bx,z:bz};}return {x:st.x,z:st.z};}
+ if(g.k==='stn'){const st=STN[g.id];if(BDEF[g.id]&&st.slot!=null){const [bx,bz]=SLOTS[st.slot];return {x:bx,z:bz};}const knob=W.items.find(i=>i.id===st.activity);return knob?{x:knob.x,z:knob.z,control:knob.id}:{x:st.x,z:st.z};}
  return null;}
 // the next waypoint from where the captain stands now
 function guideWaypoint(g){if(!g.w)return null;if(W.name===g.w)return guideSpot(g);
  if(W.name!=='outdoor'){const ex=W.items.find(i=>i.id==='zone-home'||i.id==='solar-home'||i.id==='rocket'||i.id==='home-exit');return ex?{x:ex.x,z:ex.z,via:'the way back to the main map'}:W.name==='nursery'?{x:0,z:7.2,via:'the Nursery door'}:null;}
- if(g.w==='nursery')return {x:0,z:-13.4,via:'the Star Nursery'};if(g.w==='moon'){const r=W.items.find(i=>i.id==='rocket');return r&&{x:r.x,z:r.z,via:'the Moon rocket'};}
+ if(g.w==='nursery'){const t=W.triggers.find(t=>t.go==='nursery');return t&&{x:(t.x0+t.x1)/2,z:(t.z0+t.z1)/2,via:'the Star Nursery'};}if(g.w==='moon'){const r=W.items.find(i=>i.id==='rocket');return r&&{x:r.x,z:r.z,via:'the Moon rocket'};}
  const a=ARCH.find(q=>ZONE_OF_ORBIT[q.o]===g.w);return a?{x:a.x,z:a.z,via:`the Orbit ${a.o} entrance`}:null;}
 let GUIDE=null,guideN=0,gwLast='',guideKey=null,GUIDE_PIN=null;
 function gwPtrTick(){
@@ -36,10 +36,10 @@ function gwPtrTick(){
  if(!GUIDE||guideN++%20===0){GUIDE=guideStep();const k=GUIDE.k+':'+(GUIDE.id||GUIDE.o||'');if(guideKey!==null&&k!==guideKey&&GUIDE.w)softToast(`✓ Step done! Next: ${GUIDE.t}`,4200);guideKey=k;}
  const g=GUIDE,wp=guideWaypoint(g);let dist='',ang=0;
  if(wp){const dx=wp.x-P.x,dz=wp.z-P.z,fx=cam.tx-camera.position.x,fz=cam.tz-camera.position.z,fl=Math.hypot(fx,fz)||1,ux=fx/fl,uz=fz/fl;
-  ang=Math.atan2(dx*(-uz)+dz*ux,dx*ux+dz*uz)*180/PI;const m=Math.round(Math.hypot(dx,dz));dist=m>3||wp.via?`· ${m} m`:'· here!';}
+  ang=Math.atan2(dx*(-uz)+dz*ux,dx*ux+dz*uz)*180/PI;const m=Math.round(Math.hypot(dx,dz));dist=(wp.control?near?.id!==wp.control:m>3)||wp.via?`· ${m} m`:'· here!';}
  const key=g.t+'|'+dist+'|'+!!wp;
  if(wp)$('#gwArrow').style.transform=`rotate(${ang.toFixed(0)}deg)`;
- if(key!==gwLast){el.style.display='';$('#gwArrow').style.visibility=wp?'visible':'hidden';$('#gwTarget').textContent=g.t;$('#gwDist').textContent=dist;
+ if(key!==gwLast||el.style.display==='none'){el.style.display='';$('#gwArrow').style.visibility=wp?'visible':'hidden';$('#gwTarget').textContent=g.t;$('#gwDist').textContent=dist;
   el.setAttribute('aria-label',`Next step: ${g.t}${wp?`. ${wp.via?'Go through '+wp.via+', ':''}${dist.replace('· ','')} away`:''}.`);gwLast=key;}
 }
 function guideNow(){GUIDE=null;gwLast='';}
@@ -61,7 +61,27 @@ function updateFade(dt){const tgt=new T.Vector3(P.x,P.y+.9,P.z);tmpV.copy(camera
   const mm=m.material;mm.opacity=lerp(mm.opacity,want,1-Math.exp(-dt*10));mm.depthWrite=mm.opacity>.95;}}
 
 /* ---------- input ---------- */
-const keys=new Set();let jumpHeld=false,usePressed=false;
+const keys=new Set();let jumpHeld=false,usePressed=0;
+function queueUse(){
+ if(!busy&&!LX&&!PLX.view&&!$('#help').classList.contains('on'))usePressed=Math.min(4,usePressed+1);
+}
+function stopControls(){
+ keys.clear();jumpHeld=false;P.jbuf=0;usePressed=useBuf=0;
+ stick.id=null;stick.x=stick.y=0;$('#joyBase').style.display='none';
+}
+// Trap keyboard traversal only while a blocking panel or a started tour is up.
+function wrapPanelTab(e,box){
+ if(e.key!=='Tab')return;
+ const list=[...box.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea,a[href],select,summary')].filter(n=>n.getClientRects().length);
+ const i=list.indexOf(document.activeElement);
+ e.preventDefault();
+ if(list.length)list[i<0?(e.shiftKey?list.length-1:0):(i+(e.shiftKey?-1:1)+list.length)%list.length].focus();
+}
+addEventListener('keydown',e=>{
+ if(PLX.view)wrapPanelTab(e,$('#pl'));
+ else if($('#help').classList.contains('on'))wrapPanelTab(e,$('#help'));
+ else if($('#tour').querySelector('[data-tour=next]'))wrapPanelTab(e,$('#tour'));
+},true);
 const stick={id:null,x:0,y:0,ox:0,oy:0};const look=new Map();let pinch0=0,zoom0=1;
 if(loadNote&&loadNote!=='parts')setTimeout(()=>toast(loadNote==='blocked'?"This browser is blocking saves, so progress won't be kept. Make a Save Code in ⚙ Settings to keep a copy.":"Your earlier world save couldn't be read, so an untouched copy was kept. Ask for help in ⚙ Settings → Having a problem?",7000),1500);
 /* REPAIR3 (Dec 6): game keys never act while you type in a box (the Save Code box, a name or PIN, a number box, a slider) or hold Ctrl/Cmd/Alt.
@@ -71,13 +91,17 @@ addEventListener('keydown',e=>{audio();if(typingIn(e.target)){if(e.key==='Escape
  if(e.target&&e.target.tagName==='BUTTON'&&(e.key==='Enter'||e.key===' '))return;
  /* WORLDv18: the players screen blocks the game */
  if(PLX.view)return;
+ if($('#help').classList.contains('on')){
+  if(e.key==='Escape'||e.code==='KeyH'||e.key==='?'){e.preventDefault();closeHelp();}
+  return;
+ }
  const k=e.code;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault();
  if(e.repeat&&(k==='KeyE'||k==='Enter'||k==='KeyC'||k==='KeyP'||k==='KeyH'))return;
  keys.add(k);if(k==='Space'){if(!jumpHeld)P.jbuf=.13;jumpHeld=true;}
- if(k==='KeyE'||k==='Enter'){usePressed=true;if(TEST)window.__ek=(window.__ek||0)+1;}if(k==='KeyC')camNext();if(k==='KeyR'&&!e.repeat)rideToggle();if(k==='KeyH'||e.key==='?')toggleHelp();if(k==='KeyL'&&!e.repeat)$('#bAtlas').click();if(k==='KeyB'&&!e.repeat)$('#bPets').click();
+ if(k==='KeyE'||k==='Enter'){queueUse();if(TEST)window.__ek=(window.__ek||0)+1;}if(k==='KeyC')camNext();if(k==='KeyR'&&!e.repeat)rideToggle();if(k==='KeyH'||e.key==='?')toggleHelp();if(k==='KeyL'&&!e.repeat)$('#bAtlas').click();if(k==='KeyB'&&!e.repeat)$('#bPets').click();
  if(k==='Escape'){hideCard();$('#help').classList.remove('on');if(LX)lxClose();}});
 addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='Space')jumpHeld=false;});
-addEventListener('blur',()=>{keys.clear();jumpHeld=false;stick.id=null;stick.x=stick.y=0;$('#joyBase').style.display='none';});
+addEventListener('blur',()=>{usePressed=useBuf=0;keys.clear();jumpHeld=false;stick.id=null;stick.x=stick.y=0;$('#joyBase').style.display='none';});
 canvas.addEventListener('pointerdown',e=>{audio();canvas.focus({preventScroll:true});
  if(e.pointerType!=='mouse'&&e.clientX<innerWidth*.45&&stick.id===null){stick.id=e.pointerId;stick.ox=e.clientX;stick.oy=e.clientY;stick.x=stick.y=0;stick.t0=performance.now();const b=$('#joyBase');b.style.left=e.clientX+'px';b.style.top=e.clientY+'px';b.style.display='block';$('#joyKnob').style.transform='';$('#joyHint').style.display='none';}
  else{look.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t0:performance.now()});cam.dragging=true;if(look.size===2){const [a,b]=[...look.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);zoom0=cam.zoom;}}
@@ -99,7 +123,7 @@ for(const ev of ['touchend','click','keydown'])document.addEventListener(ev,()=>
 function holdBtn(el,down,up){el.addEventListener('pointerdown',e=>{audio();e.preventDefault();el.classList.add('down');down();try{el.setPointerCapture(e.pointerId);}catch(_){}});
  const u=e=>{el.classList.remove('down');up&&up();};el.addEventListener('pointerup',u);el.addEventListener('pointercancel',u);el.addEventListener('lostpointercapture',u);el.addEventListener('contextmenu',e=>e.preventDefault());}
 holdBtn($('#bJump'),()=>{P.jbuf=.13;jumpHeld=true;},()=>{jumpHeld=false;});
-holdBtn($('#bUse'),()=>{usePressed=true;});
+holdBtn($('#bUse'),()=>{queueUse();});
 $('#bCam').addEventListener('click',()=>{audio();camNext();});
 $('#bRide').addEventListener('click',()=>{audio();rideToggle();});
 // BEST: one tap turns the original music on or off (Settings still chooses the piece)
@@ -115,15 +139,26 @@ $('#hudMore').addEventListener('click',e=>{if(e.target.closest('#bSet,#bHelp'))h
 setMode(SAVE.cam); // the view chosen last time
 musUI();
 $('#bSnd').addEventListener('click',()=>{audio();SAVE.sound=!SAVE.sound;if(!SAVE.sound)musicStop();else if(SAVE.music)musicPlay(SAVE.music);$('#bSnd').textContent=SAVE.sound?'🔊':'🔇';$('#bSnd').setAttribute('aria-pressed',SAVE.sound);persist();});
-function toggleHelp(){$('#help').classList.toggle('on');}
-$('#bHelp').addEventListener('click',toggleHelp);$('#bHelpClose').addEventListener('click',()=>{$('#help').classList.remove('on');canvas.focus({preventScroll:true});});
-$('#help').addEventListener('click',e=>{if(e.target.id==='help')$('#help').classList.remove('on');});
+let helpOpener=null;
+function closeHelp(){
+ $('#help').classList.remove('on');stopControls();
+ const target=helpOpener?.getClientRects().length?helpOpener:canvas;helpOpener=null;
+ target.focus({preventScroll:true});
+}
+function toggleHelp(){
+ if($('#help').classList.contains('on'))return closeHelp();
+ helpOpener=document.activeElement;stopControls();const h=$('#help');
+ h.classList.add('on');h.setAttribute('aria-modal','true');
+ const title=h.querySelector('h2');title.tabIndex=-1;title.focus();
+}
+$('#bHelp').addEventListener('click',toggleHelp);$('#bHelpClose').addEventListener('click',()=>{closeHelp();});
+$('#help').addEventListener('click',e=>{if(e.target.id==='help')closeHelp();});
 
 /* ---------- simulation ---------- */
 const MAXSPD=6.2,JUMP=8.6,GRAV=24;
 let near=null,useBuf=0;
 let TICKS=0;
-function tick(dt){TICKS++;if(busy||LX)return;
+function tick(dt){TICKS++;if(busy||LX||PLX.view||$('#help').classList.contains('on'))return;
  let ix=stick.x,iy=stick.y;if(keys.has('KeyW')||keys.has('ArrowUp'))iy+=1;if(keys.has('KeyS')||keys.has('ArrowDown'))iy-=1;if(keys.has('KeyA')||keys.has('ArrowLeft'))ix-=1;if(keys.has('KeyD')||keys.has('ArrowRight'))ix+=1;
  if(keys.has('Comma'))cam.yaw+=dt*2.2;if(keys.has('Period'))cam.yaw-=dt*2.2;if(keys.has('Minus'))cam.zoom=clamp(cam.zoom*(1+dt*1.2),.55,1.7);if(keys.has('Equal'))cam.zoom=clamp(cam.zoom/(1+dt*1.2),.55,1.7);
  let mag=Math.min(1,Math.hypot(ix,iy));if(mag<.12)mag=0;const fx=-Math.sin(cam.yaw),fz=-Math.cos(cam.yaw),rx=Math.cos(cam.yaw),rz=-Math.sin(cam.yaw);
@@ -154,7 +189,7 @@ function tick(dt){TICKS++;if(busy||LX)return;
  if(nb){cam.watchT=Math.max(cam.watchT,.35);cam.watchY=innerWidth<innerHeight?5.2:3.4;   /* on a tall phone the view lifts so the model shows below the card */if(nb.id!==camBench){camBench=nb.id;if(!cam.dragging){cam.focusYaw=Math.atan2(P.x-nb.x,P.z-nb.z);cam.focusT=1;}}}
  else if(camBench&&BENCH[camBench]&&Math.hypot(P.x-BENCH[camBench].x,P.z-BENCH[camBench].z)>6)camBench=null;
  // a Use press is remembered for 0.2 s, so pressing just before something comes into reach still works
- if(usePressed){useBuf=.2;usePressed=false;}if(useBuf>0){if(near&&near.ok()){useBuf=0;near.act();}else useBuf-=dt;}
+ if(usePressed){useBuf=.2;usePressed--;}if(useBuf>0){if(near&&near.ok()){useBuf=0;near.act();}else useBuf-=dt;}
  if(W.forge)stepForge(W.forge,W,dt,performance.now()/1000);
  if(W.drop)stepDrop(W,dt);
  stepProps(W,dt);if(W.gp){stepPress(W,dt);drawScale(W);}stepFootprints(W);stepApollo(W,dt);
@@ -169,7 +204,14 @@ function animate(dt,t){
  // captain
  const spd=Math.hypot(P.vx,P.vz);P.walk+=dt*spd*2.1;cap.g.position.set(P.x,P.y+(RIDE?RIDE_Y:0),P.z);cap.g.rotation.y=P.f;
  const sw=P.ground&&!RIDE?Math.sin(P.walk)*clamp(spd/4,0,1):0;
- { const ph=Math.sin(RIDE?RIDE.hop:P.walk)>=0;if(P.ground&&spd>1.2&&ph!==P.stepPh){if(RIDE)SFX.hop();else SFX.step();}P.stepPh=ph; }   /* BEST: a soft footstep on each stride, a low hop when riding */
+ // Count phase crossings, not just a sign change: one slow frame can
+ // span two contacts. rideStep advances the mounted phase later this frame.
+ if(P.ground&&spd>1.2){
+  const distance=dt*spd,from=RIDE?RIDE.hop:P.walk-distance*2.1;
+  const to=RIDE?from+distance*1.5:P.walk;
+  const contacts=Math.floor(to/PI)-Math.floor(from/PI);
+  for(let i=0;i<contacts;i++){if(RIDE)SFX.hop();else SFX.step();}
+ }
  cap.feet[0].position.z=.04+sw*.22;cap.feet[1].position.z=.04-sw*.22;cap.feet[0].position.y=.12+Math.max(0,sw)*.1;cap.feet[1].position.y=.12+Math.max(0,-sw)*.1;
  cap.arms[0].position.z=.05-sw*.18;cap.arms[1].position.z=.05+sw*.18;cap.body.position.y=P.ground&&!RIDE?Math.abs(Math.sin(P.walk))*.06*clamp(spd/4,0,1):0;
  if(P.land>0){P.land-=dt;cap.body.scale.set(1.15,.82,1.15);}else{cap.body.scale.x=lerp(cap.body.scale.x,1,dt*12);cap.body.scale.y=lerp(cap.body.scale.y,1,dt*12);cap.body.scale.z=lerp(cap.body.scale.z,1,dt*12);}
@@ -215,7 +257,7 @@ function frame(now){requestAnimationFrame(frame);if(arenaOn()||ctxLost){last=now
  if(idle){if(now-idleDraw<250)return;idleDraw=now;}   // BEST1: behind a panel the world is only refreshed 4 times a second
  const t=now/1000;animate(dt,t);updateCamera(dt,now);gwPtrTick();chatStep(dt);updateFade(dt);fadeLabels();renderer.render(W.scene,camera);DRAWS++;
  if(PERF&&frames%20===0){const i=renderer.info.render;$('#perf').style.display='block';$('#perf').textContent=`${PF.fps.toFixed(0)} fps · ${PF.avg.toFixed(1)} ms · ${i.calls} draws · ${(i.triangles/1000).toFixed(1)}k tris · x${renderer.getPixelRatio().toFixed(2)}`;}}
-applySize();setLoc();$('#dust').textContent=SAVE.dust;$('#bSnd').textContent=SAVE.sound?'🔊':'🔇';updateShelf(WORLDS.nursery.forge);
+applySize();setLoc();$('#dust').textContent=SAVE.dust;$('#bSnd').textContent=SAVE.sound?'🔊':'🔇';$('#bSnd').setAttribute('aria-pressed',String(SAVE.sound));updateShelf(WORLDS.nursery.forge);
 requestAnimationFrame(frame);
 if(!TEST)setTimeout(()=>toast(TOUCH?'Drag on the left to walk, on the right to look. Explore the numbered entrances around the main map!':'WASD to walk, drag to look, C for the close camera. Explore the numbered orbit entrances!',5200),500);
 canvas.focus({preventScroll:true});
@@ -262,7 +304,7 @@ function dayNum(s){const m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s||'');return m?
 function dailyDue(last,d){const a=dayNum(last),b=dayNum(d);if(a===null||b===null)return last!==d;return b>a||a-b>1;}
 function dailyCheck(){SAVE.seenAt=Date.now();const d=today();if(!dailyDue(SAVE.lastDaily,d))return null;SAVE.lastDaily=d;
  if(!SAVE.pets.length&&!SAVE.beaten.length){persist();return null;}   /* first day: the starting egg is the gift */
- const e=bestEgg(),full=(SAVE.free[e]||0)>=99;if(!full)SAVE.free[e]=(SAVE.free[e]||0)+1;persist();
+ const e=bestEgg(),full=(SAVE.free[e]||0)>=99;if(!full)addStock(SAVE.free,e,1);persist();
  softToast(full?`🌟 Daily Star! Your basket of free ${LEG.eggs[e].name}s is full (99). Hatch some to make room for tomorrow's.`   /* GREV r3 (Vibe C9) */
   :`🌟 Daily Star! A free ${LEG.eggs[e].name} is waiting beside the Orbit ${LEG.eggs[e].orbit} entrance.`,6500);return e;}
 /* GREV P-07: iPhone Safari may clear a website's storage after 7 days without a visit, so the reminder starts with the
@@ -292,8 +334,8 @@ function chatStep(dt){const el=$('#chat');
  if(chatV.z>1){el.classList.remove('on');return;}
  const k=C.i+'|'+C.steps.length;if(C.key!==k){C.key=k;el.innerHTML=`<b>${esc(chatName(p))}:</b> ${esc(st[1])}`;}
  const x=clamp((chatV.x+1)/2*innerWidth,130,innerWidth-130),y=clamp((1-chatV.y)/2*innerHeight,150,innerHeight-40);el.style.left=x+'px';el.style.top=y+'px';el.classList.add('on');}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!TEST)dailyCheck();});
-if(!TEST){critSpawn();dailyCheck();setTimeout(bkNudge,9000);setTimeout(a2hsTip,25000);try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!PARTS_MISSING&&!document.hidden&&!TEST)dailyCheck();});
+if(!TEST&&!PARTS_MISSING){critSpawn();dailyCheck();setTimeout(bkNudge,9000);setTimeout(a2hsTip,25000);try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){}}
 if(TEST)window.__w={from2dCheck,from2dPlayers,cleanSave,stepNeeds,get saveState(){return {saveOff,saveFailN,loadNote};},critSpawn,critNear,get crit(){return WORLDS.outdoor.crit;},cap,CHAT,chatStart,chatTap,dailyCheck,bestEgg,today,bkNudge,a2hsTip,buzz,isIOS,SFX,BDEF,benchNear,benchTest,get guidePin(){return GUIDE_PIN;},persist,get ride(){return RIDE;},rideToggle,squishPet,tapWorld,homeList,get rideY(){return RIDE_Y;},MAXSPD,RIDE_SPD,guideStep,guideWaypoint,get guide(){return GUIDE;},guideNow,qualityStep,deviceReport,camNext,get quality(){return quality;},get draws(){return DRAWS;},get labels(){return LABELS.length;},get ctxLost(){return ctxLost;},renderer,get camera(){return camera;},get hubNext(){return HUBNEXT.o;},ARCH,LUMC,nextOrbit,zoneRefresh,get ART(){return ART;},artLoad,speakParts,P,cam,pets,SAVE,WORLDS,ZONE_NAMES,get zonesBuilt(){return zonesBuilt;},ensureWorld,buildAllZones(){for(const z of ZONE_NAMES)ensureWorld(z);return Object.keys(WORLDS).length;},get world(){return W.name;},get near(){return near&&near.id;},get forge(){return WORLDS.nursery.forge;},
  teleport(x,z,f){P.x=x;P.z=z;P.vx=P.vz=0;P.y=groundAt(W,x,z,99);if(f!=null)P.f=f;cam.yaw=P.f+PI;cam.tx=x;cam.tz=z;pets.forEach((p,i)=>{p.x=x+(i?-1:1);p.z=z+1;p.follow=false;});near=pickNear();},
  setMode,perf(){const i=renderer.info.render;return {fps:+PF.fps.toFixed(1),avgMs:+PF.avg.toFixed(2),calls:i.calls,triangles:i.triangles,ratio:renderer.getPixelRatio(),frames};},

@@ -1,6 +1,20 @@
 'use strict';
 /* Squish Cosmos 3D world, part 1 of 10: start-up values, the save, sound, renderer and camera, small builders, worlds, characters.
    The parts load in order (see index.html) and share one set of names, so a name is never declared twice. */
+// The static retry link also works if this script itself never arrived.
+let bootFailed=!getComputedStyle(document.documentElement).getPropertyValue('--bg')||
+ !window.THREE||!window.SQC_BENCHES||!window.SQC_ARENA||!window.SQC_SPEECH||!window.SQC_FROM2D;
+addEventListener('error',e=>{
+ if(e.target?.tagName==='SCRIPT'&&e.target.src.includes('/game/'))bootFailed=true;
+},true);
+addEventListener('load',()=>{
+ const b=document.getElementById('boot');if(!b)return;
+ if(!bootFailed){b.remove();return}
+ const link=b.querySelector('a');
+ link.previousSibling.textContent='A game file did not load. ';
+ for(const child of document.body.children)if(child!==b)child.inert=true;
+ link.focus();
+});
 const T=THREE,$=s=>document.querySelector(s);
 // BEST1 camera: players start with the new Follow view (lower, looking ahead). The older test suites were written for the
 // High view, so the test modes keep High unless the address also says 'adv' (#wtest-adv, #wtest-fresh-adv).
@@ -16,8 +30,6 @@ const BUILD='WORLDv20 ONE VERSION',ERRS=[];let ctxLost=false,ctxLosses=0;
 addEventListener('error',e=>{ERRS.push(String(e.message||e.type).slice(0,160)+(e.lineno?' @'+e.lineno:''));if(ERRS.length>5)ERRS.shift();});
 addEventListener('unhandledrejection',e=>{ERRS.push('promise: '+String(e.reason&&e.reason.message||e.reason).slice(0,160));if(ERRS.length>5)ERRS.shift();});
 if(TOUCH)document.body.classList.add('touch');
-// GREV P-23: the loading notice in index.html goes away once every script has run
-addEventListener('load',()=>{const b=document.getElementById('boot');if(b)b.remove();});
 
 /* ---------- WORLDv18 players, like the original game: each player has their own save on this device and may add a
    4-number PIN. Player 1's save stays at the old key sqcw1.proto, so a save from before WORLDv18 simply is player 1's
@@ -63,6 +75,13 @@ function playerMe(){return PL.list.find(p=>p.id===PID)||PL.list[0];}
 /* REPAIR1 (Dec 6): the same cleaning rules for a stored save and for a pasted Save Code: cleanSave(r) keeps only known, in-range values */
 const freshSave=()=>({dust:0,stars:{},hatched:false,starlingColor:null,sound:true,cam:CAM0,camV:2,moon:{got:[],drops:0,rocks:[],clues:[]},learn:{},xq:{},att:[],bench:{},pets:[],cr:{},nu:1,active:null,free:{solar:1},beaten:[],story:[],lum:[],grad:null,music:null,q:{},el:{H:0},elSeen:{},recipes:[],stats:{},fits:{},arSet:{},mods:[null,null,null,null,null,null,null,null,null]});
 let SAVE=freshSave();
+// Inventory has no new fields. The daily gift ceiling is not a storage limit.
+function inventoryCount(v){return Number.isSafeInteger(v)&&v>=0;}
+function addStock(bag,key,quantity){
+ const before=bag[key]||0;
+ bag[key]=Math.min(Number.MAX_SAFE_INTEGER,before+quantity);
+ return bag[key]-before;
+}
 let cleanErr=null;
 function cleanSave(r){const SAVE=freshSave();cleanErr=null;if(!r||typeof r!=='object'||Array.isArray(r))return SAVE;try{
  SAVE.dust=Math.max(0,Math.min(1e6,+r.dust||0));SAVE.hatched=!!r.hatched;SAVE.sound=r.sound!==false;SAVE.cam=r.cam==='close'?'close':r.camV===2&&(r.cam==='high'||r.cam==='adv')?r.cam:CAM0; // camera view: Close is kept; a save from before the Follow view (no camV) gets the default
@@ -84,11 +103,11 @@ function cleanSave(r){const SAVE=freshSave();cleanErr=null;if(!r||typeof r!=='ob
  const NK=new Set(Object.keys(L0.needs||{}));if(Array.isArray(r.pets))for(const p of r.pets.slice(0,5000))if(p&&int(p.u,1,1e7)&&CIDS.has(p.id)&&!SAVE.pets.some(q=>q.u===p.u))SAVE.pets.push({u:p.u,id:p.id,sh:p.sh?1:0,at:+p.at||0,age:int(p.age,0,5)?p.age:0,xp:int(p.xp,0,1e5)?p.xp:0,nova:int(p.nova,0,2)?p.nova:0,needs:Array.isArray(p.needs)?[...new Set(p.needs.filter(n=>NK.has(n)))].slice(0,2):[],fit:(()=>{const f={},FK=Object.fromEntries((L0.fits||[]).map(x=>[x.id,x]));if(p.fit&&typeof p.fit==='object')for(const sl of ['head','face','neck'])if(FK[p.fit[sl]]&&FK[p.fit[sl]].slot===sl)f[sl]=p.fit[sl];return f;})()});
  if(r.cr&&typeof r.cr==='object')for(const [id,v] of Object.entries(r.cr))if(CIDS.has(id)&&v&&int(v.n,1,1e5))SAVE.cr[id]={n:v.n,s:int(v.s,0,v.n)?v.s:0};
  SAVE.nu=Math.max(1,...SAVE.pets.map(p=>p.u+1),int(r.nu,1,1e7)?r.nu:1);if(SAVE.pets.some(p=>p.u===r.active))SAVE.active=r.active;
- if(r.free&&typeof r.free==='object'){SAVE.free={};for(const [k,v] of Object.entries(r.free))if(EIDS.has(k)&&int(v,0,99))SAVE.free[k]=v;}
+ if(r.free&&typeof r.free==='object'){SAVE.free={};for(const [k,v] of Object.entries(r.free))if(EIDS.has(k)&&inventoryCount(v))SAVE.free[k]=v;}
  if(r.pendEgg&&EIDS.has(r.pendEgg.egg)){SAVE.pendEgg={egg:r.pendEgg.egg,free:!!r.pendEgg.free};if(int(r.pendEgg.n,1,5)){SAVE.pendEgg.n=r.pendEgg.n;SAVE.pendEgg.ok=int(r.pendEgg.ok,0,r.pendEgg.n)?r.pendEgg.ok:0;}}if(r.eggTip)SAVE.eggTip=1;if(r.rideTip)SAVE.rideTip=1;if(r.hubSeen)SAVE.hubSeen=1;const MK=Object.keys((L0.music)||{});if(MK.includes(r.music))SAVE.music=r.music;
  // WORLDv7: question boxes (original spaced repetition), elements, recipes found, stats
  const QIDS=new Set(C0.bank?C0.bank.map(q=>q.id):[]);if(r.q&&typeof r.q==='object')for(const [id,v] of Object.entries(r.q))if(QIDS.has(id)&&v&&int(v.b,0,5))SAVE.q[id]={b:v.b,r:int(v.r,0,1e6)?v.r:0,w:int(v.w,0,1e6)?v.w:0};
- const ELKS=new Set((L0.elements||[]).map(e=>e.k));if(r.el&&typeof r.el==='object')for(const [k,v] of Object.entries(r.el))if(ELKS.has(k)&&int(v,0,1e6))SAVE.el[k]=v;
+ const ELKS=new Set((L0.elements||[]).map(e=>e.k));if(r.el&&typeof r.el==='object')for(const [k,v] of Object.entries(r.el))if(ELKS.has(k)&&inventoryCount(v))SAVE.el[k]=v;
  if(r.elSeen&&typeof r.elSeen==='object')for(const k of Object.keys(r.elSeen))if(ELKS.has(k)&&r.elSeen[k])SAVE.elSeen[k]=1;
  if(Array.isArray(r.recipes))SAVE.recipes=[...new Set(r.recipes.filter(i=>int(i,0,(L0.recipes||[]).length-1)))];
  {const FK=new Set((L0.fits||[]).map(x=>x.id));if(r.fits&&typeof r.fits==='object')for(const k of Object.keys(r.fits))if(FK.has(k)&&r.fits[k])SAVE.fits[k]=1;}
@@ -138,7 +157,7 @@ function otherWindow() {
 }
 addEventListener('storage', (e) => { if (!GATE && !saveOff && !saveReloadPending && saveBase !== undefined && e.key === SKEY && e.newValue !== saveBase) otherWindow(); });
 function persist() {
-  if (GATE || saveReloadPending) return false;
+  if (bootFailed || GATE || saveReloadPending) return false;
   if (saveOff) { saveWarn(); return false; }
   try {
     const out = PID.startsWith('p-') ? {...SAVE, profileName: playerMe().name} : SAVE;

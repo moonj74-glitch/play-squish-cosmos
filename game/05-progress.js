@@ -37,8 +37,8 @@ function startBossBattle(o){const qs=shuf(CUR.bank.filter(q=>q.id.split('-')[0]=
 function bossAnswer(ok){const Bt=LX.boss;if(ok){Bt.hp--;const st=BOSS3D[LX.o];if(st)st.hit=1;}else Bt.sh--;}
 function finishBossBattle(){const o=LX.o,Bt=LX.boss,Bd=LEG.bosses[o],win=Bt.hp<=0,first=win&&!SAVE.beaten.includes(o),res={win,first,rewards:[]};LX.m=Bt;const hb=bankMission(true);if(hb)res.rewards.push(`⚛ +${hb} Hydrogen`);if(win&&!first){const d=today(),rm=SAVE.rematch||(SAVE.rematch={});if(rm[o]!==d){rm[o]=d;SAVE.dust+=150;$('#dust').textContent=SAVE.dust;res.rewards.push('+150 ✦ rematch bonus (once a day for each boss)');}persist();}
  if(first){buzz('win');SAVE.beaten.push(o);SAVE.dust+=300;res.rewards.push('+300 ✦ victory bonus');const nx=EGG_KEYS.find(k=>LEG.eggs[k].orbit===o+1);
-  if(nx){SAVE.free[nx]=(SAVE.free[nx]||0)+1;res.rewards.push(`Orbit ${o+1} is open, and you got a free ${LEG.eggs[nx].name}!`);}
-  else{SAVE.free.phd=(SAVE.free.phd||0)+2;res.rewards.push('2 free PhD Eggs!');}
+  if(nx){addStock(SAVE.free,nx,1);res.rewards.push(`Orbit ${o+1} is open, and you got a free ${LEG.eggs[nx].name}!`);}
+  else{addStock(SAVE.free,'phd',2);res.rewards.push('2 free PhD Eggs!');}
   if(Bd.prize&&CRE[Bd.prize]){const r=SAVE.cr[Bd.prize]||{n:0,s:0};r.n++;SAVE.cr[Bd.prize]=r;SAVE.pets.push({u:SAVE.nu++,id:Bd.prize,sh:0,at:Date.now(),age:0,xp:0,nova:0,needs:[]});res.rewards.push(`The ${CRE[Bd.prize].name} joined your pets!`);}
   const lid=LUM_BOSS[o];if(lumUnlock(lid)){res.rewards.push(`New scientist card: ${LUMC[lid].name}`);res.lumNew=lid;}
   if(SAVE.beaten.length>=8&&!SAVE.grad){SAVE.grad=Date.now();res.grad=true;}
@@ -124,7 +124,7 @@ function startMission(o){if(!orbitOpen(o))return false;const qs=pickQs(o,10);LX.
 // every answered question (missions and boss battles) updates its box, Hydrogen and the streak, like the original answer()
 const LUCK={on:!TEST}; /* lucky events are random: off by themselves under #wtest so exact-total tests hold */
 function rollEvent(M,o){const m=hasMod('radio')?1.5:1,r=Math.random(),egg=EGG_KEYS.find(k=>LEG.eggs[k].orbit===o);
- if(r<.03*m&&egg){SAVE.free[egg]=(SAVE.free[egg]||0)+1;SFX.hatch();buzz('good');return `☄️ Meteor Shower! A free ${LEG.eggs[egg].name} landed in your cargo bay.`;}
+ if(r<.03*m&&egg){addStock(SAVE.free,egg,1);SFX.hatch();buzz('good');return `☄️ Meteor Shower! A free ${LEG.eggs[egg].name} landed in your cargo bay.`;}
  if(r<.06*m&&!M.dbl){M.dbl=true;SFX.crystal();return '💥 Supernova bonus! Double Hydrogen for the rest of this round.';}
  if(r<.10*m){M.hBonus+=3;SFX.crystal();return '🌠 Comet fly-by! +3 bonus Hydrogen.';}return null;}
 function questionAnswered(M,q,ok,hinted){SAVE.stats.answered=(SAVE.stats.answered||0)+1;M.msg='';M.ev=null;
@@ -136,7 +136,7 @@ function questionAnswered(M,q,ok,hinted){SAVE.stats.answered=(SAVE.stats.answere
  else M.streak=0;persist();}
 function streakHTML(M){const tiers=STK.filter(s=>s.at>0);return `<div class="stk"><b>🔥 ${esc(stkName(M.streak))} ${M.streak}</b>${tiers.map(s=>`<span class="${M.streak>=s.at?'on':''}">${esc(s.name)}</span>`).join('')}<span class="h">⚛ +${M.hq+M.hBonus} H</span></div>${M.msg?`<p class="reward">${esc(M.msg)}</p>`:''}`;}
 function practiceLine(q){const lid=QOWNER[q.id],st=lid&&STN[lid];return lid?`<p class="try">📍 This is from "${esc(LES[lid].title)}"${st?`: practise it at ${esc(st.place)}`:''}.</p>`:'';}
-function bankMission(fin){const M=LX&&LX.m;if(!M||M.paid)return 0;M.paid=true;let h=M.hq+M.hBonus;if(h>0||fin){if(hasMod('solar'))h+=2;if(hasMod('reactor'))h*=2;} /* original hydrogenGain; leaving early pays only when something was earned */if(h>0){SAVE.el.H=(SAVE.el.H||0)+h;SAVE.elSeen.H=1;}persist();return h;}
+function bankMission(fin){const M=LX&&LX.m;if(!M||M.paid)return 0;M.paid=true;let h=M.hq+M.hBonus;if(h>0||fin){if(hasMod('solar'))h+=2;if(hasMod('reactor'))h*=2;} /* original hydrogenGain; leaving early pays only when something was earned */if(h>0){h=addStock(SAVE.el,'H',h);SAVE.elSeen.H=1;}persist();return h;}
 function finishMission(){const M=LX.m,h=bankMission(true);SAVE.stats.rounds=(SAVE.stats.rounds||0)+1;persist();SFX.coin();LX.view='missiondone';LX.mres={h,correct:M.correct,n:LX.q.qs.length,learnedNow:M.learnedNow,best:M.best};lxRender();}
 function missionDonePanel(){const r=LX.mres,o=LX.o,m=orbitMastery(o);
  return `<div class="eyebrow" style="color:${ORB_COL[o]}">Orbit ${o} mission complete</div><h2 id="lxT">${r.correct} of ${r.n} right</h2><p class="reward">⚛ +${r.h} Hydrogen (you have ${SAVE.el.H||0})</p>
@@ -185,7 +185,7 @@ function fcFuse(){const ch=Object.fromEntries(Object.entries(FC.chamber).filter(
  if(ri<0){const n=fcCount();fcEmpty(false);SFX.fizzle();toast(n?`Nothing fused, so everything went back to you. ${fcHint(ch)}`:'Load some nuclei first: pick an element, then Load.',6500);return false;}
  if(Object.entries(ch).some(([k,n])=>(SAVE.el[k]||0)<n)){fcEmpty(false);SFX.fizzle();toast('Your elements changed, so the chamber was emptied. Load it again.',5000);return false;}
  for(const [k,n] of Object.entries(ch))SAVE.el[k]=(SAVE.el[k]||0)-n;
- const r=RECIPES[ri],isNew=!SAVE.elSeen[r.to],first=!SAVE.recipes.includes(ri);FC.chamber={};fcPaint();SAVE.el[r.to]=(SAVE.el[r.to]||0)+1;SAVE.elSeen[r.to]=1;if(first)SAVE.recipes.push(ri);SAVE.stats.fusions=(SAVE.stats.fusions||0)+1;persist();
+ const r=RECIPES[ri],isNew=!SAVE.elSeen[r.to],first=!SAVE.recipes.includes(ri);FC.chamber={};fcPaint();addStock(SAVE.el,r.to,1);SAVE.elSeen[r.to]=1;if(first)SAVE.recipes.push(ri);SAVE.stats.fusions=(SAVE.stats.fusions||0)+1;persist();
  FC.flash=1;SFX.ignite();if(r.to==='NS'||r.to==='Au')SFX.hatch();LX={id:CUR.lessons.find(l=>l.id==='o2-shine').id,view:'fused',i:0,fused:{ri,isNew,first}};hideCard();$('#lx').classList.add('on');lxRender();return true;}
 function fcHint(ch){const ks=Object.keys(ch);if(ks.length===1){const k=ks[0],r=RECIPES.find(x=>Object.keys(x.from).length===1&&x.from[k]);if(r)return `Stars fuse ${ELK[k].name} in exact groups: try a different number.`;const r2=RECIPES.find(x=>x.from[k]);return r2?`${ELK[k].name} needs a partner nucleus.`:`${ELK[k].name} doesn't fuse into anything here.`;}
  return 'Real fusion steps join one or two kinds of nuclei in exact numbers. Try one kind at a time.';}
@@ -224,7 +224,7 @@ function needDone(n,bonus=0){const p=activePet();if(!p||!p.needs.includes(n))ret
  const lf=placeFact(n);toast(`🐾 ${petLabel(p)}: ${NEEDS[n].doing||'Feeling great'}! +${g} ✦${aged?` · Now ${AGES[na]}!`:''}${lf?` · Did you know? ${lf}`:''}`,lf?8000:5200);return true;}
 /* WORLDv16: the original galaxy place (LOCS) behind each need gives one of its real space facts */
 function placeFact(n){const L=LEG.locs&&NEEDS[n]&&LEG.locs[NEEDS[n].loc];return L&&L.facts.length?L.facts[Math.floor(Math.random()*L.facts.length)]:'';}
-function needChip(){const el=$('#needChip'),p=activePet();if(!el)return;if(!p||!p.needs.length){el.style.display='none';return;}el.style.display='';el.textContent=`🐾 ${NEEDS[p.needs[0]].label}${p.needs.length>1?` (+${p.needs.length-1})`:''}`;el.title=`Go to ${NEED_PLACE[p.needs[0]].where}`;}
+function needChip(){const el=$('#needChip'),p=activePet();if(!el)return;if(!p||!p.needs.length){el.style.display='none';return;}el.style.display='';el.textContent=`🐾 ${NEEDS[p.needs[0]].label}${p.needs.length>1?` (+${p.needs.length-1})`:''}`;el.title=`Go to ${NEED_PLACE[p.needs[0]].where}`;el.setAttribute('aria-label',p.needs.map(n=>`${NEEDS[n].label}. Go to ${NEED_PLACE[n].where}`).join('. '));}
 
 /* ---------- WORLDv7 E2: the original outfits (Boutique) and the three-phase egg reveal ----------
    Outfits are the original 12 (legacy.js `fits`, with the original art on a Moon Mochi preview): each is bought once with
